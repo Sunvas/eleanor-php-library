@@ -1,5 +1,4 @@
-<?php
-# Eleanor PHP Library © 2025 --> https://eleanor-cms.com/library
+<?php # Eleanor PHP Library © 2025 · https://eleanor-cms.com/library
 namespace Eleanor\Classes;
 
 use const Eleanor\DOMAIN;
@@ -13,7 +12,7 @@ class Cache extends \Eleanor\Basic
 	/** @var \Eleanor\Interfaces\Cache Cache engine instance */
 	readonly \Eleanor\Interfaces\Cache $Engine;
 
-	/** @const JSON flags used for cache backup files */
+	/** @var JSON flags used for cache backup files */
 	protected const int JSON=JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE;
 
 	/** @param ?string $path Path to the directory where cache files are stored.

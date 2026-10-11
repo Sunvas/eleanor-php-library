@@ -1,4 +1,4 @@
-<?php # Eleanor PHP Library © 2025 --> https://eleanor-cms.com/library
+<?php # Eleanor PHP Library © 2025 · https://eleanor-cms.com/library
 namespace Eleanor;
 
 use Eleanor\Classes\{E, Output};
@@ -9,16 +9,16 @@ const CHARSET = 'UTF-8';
 
 \mb_internal_encoding(CHARSET);
 
-/** @const Base domain name */
+/** @var Base domain name */
 \defined('Eleanor\DOMAIN')||\define('Eleanor\DOMAIN',\filter_var($_SERVER['HTTP_HOST'] ?? '',\FILTER_VALIDATE_DOMAIN,\FILTER_FLAG_HOSTNAME) ? $_SERVER['HTTP_HOST'] : '');
 
-/** @const Base site path relative to the domain root with trailing slash */
+/** @var Base site path relative to the domain root with trailing slash */
 \defined('Eleanor\SITEDIR')||\define('Eleanor\SITEDIR',\strrchr($_SERVER['SCRIPT_NAME'] ?? '','/',true).'/');
 
-/** @const Current request protocol prefix (http:// or https://) */
+/** @var Current request protocol prefix (http:// or https://) */
 \defined('Eleanor\PROTOCOL')||\define('Eleanor\PROTOCOL',($_SERVER['HTTPS'] ?? '')=='on' ? 'https://' : 'http://');
 
-/** @const Internal base timestamp used for compact relative time storage */
+/** @var Internal base timestamp used for compact relative time storage */
 \defined('Eleanor\BASE_TIME')||\define('Eleanor\BASE_TIME',\mktime(0,0,0,1,1,2025));
 
 /** Get the file path and line number where the error occurred.

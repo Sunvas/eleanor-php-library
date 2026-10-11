@@ -1,5 +1,4 @@
-<?php
-# Eleanor PHP Library © 2025 --> https://eleanor-cms.com/library
+<?php # Eleanor PHP Library © 2025 · https://eleanor-cms.com/library
 namespace Eleanor\Classes;
 $l10n=new L10n('bsod');
 
@@ -114,7 +113,7 @@ HTML;
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="none">
 <base href="$base">
-<title>{$l10n['error_occurred']} :: $title</title>
+<title>{$l10n['error_occurred']} · $title</title>
 <style>
 body{color:black;background-color:whitesmoke;font-family:sans-serif;margin:0;padding:.5rem;}
 header{font-size:1.6rem;padding:.5rem 0 .4rem}

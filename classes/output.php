@@ -1,11 +1,10 @@
-<?php
-# Eleanor PHP Library © 2025 --> https://eleanor-cms.com/library
+<?php # Eleanor PHP Library © 2025 · https://eleanor-cms.com/library
 namespace Eleanor\Classes;
 
 /** HTTP response output helper */
 class Output extends \Eleanor\Basic
 {
-	/** @const Powered-by HTTP header. Feel free to modify it whatever you want! */
+	/** @var Powered-by HTTP header. Feel free to modify it whatever you want! */
 	protected const string POWERED='X-Powered-CMS: Eleanor PHP Library https://eleanor-cms.com/library';
 
 	/** Attempt to return 304 http code (Not Modified) when browser's cache is up to date
@@ -65,7 +64,7 @@ class Output extends \Eleanor\Basic
 		static::$links[]="<$url>; rel=$rel".($a ? '; '.\http_build_query($a,'','; ') : '');
 	}
 
-	/** @const The most used mime types for SendHeaders */
+	/** @var The most used mime types for SendHeaders */
 	const string
 		XML='text/xml',
 		HTML='text/html',
