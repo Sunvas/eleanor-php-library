@@ -21,10 +21,8 @@ class Serialized implements \Eleanor\Interfaces\Cache
 
 The directory currently contains:
 
-- `memcache.php` - adapter for the legacy `Memcache` extension;
 - `memcached.php` - adapter for the `Memcached` extension;
 - `serialized.php` - file-based cache with serialized values;
-- `shmop.php` - cache based on shared memory functions.
 
 ## Required Interface
 
@@ -50,7 +48,7 @@ The `$ttl` argument is the time-to-live in seconds. The default value is `86400`
 
 ## Cache Misses
 
-Cache engines do not all report misses in the same way. Some return `null`, while others return `false`. Code using cache adapters should treat both `null` and `false` as cache miss or read failure tokens. Avoid storing `false` when a cache miss must be distinguishable from a cached value.
+All cache engines return `null` when a key is missing or cannot be read. A cached `false` value is returned as `false` and is not treated as a cache miss.
 
 ## Adding a New Engine
 
@@ -76,7 +74,7 @@ class Redis implements \Eleanor\Interfaces\Cache
 
     function Get(string$k):mixed
     {
-        // Return cached value, or null/false on miss.
+        // Return cached value, or null on miss.
     }
 
     function Delete(string$k):void

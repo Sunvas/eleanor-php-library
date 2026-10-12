@@ -1,5 +1,4 @@
-<?php
-# Eleanor PHP Library © 2025 --> https://eleanor-cms.com/library
+<?php # Eleanor PHP Library © 2025 · https://eleanor-cms.com/library
 namespace Eleanor\Interfaces;
 
 /** Interface for cache engines */

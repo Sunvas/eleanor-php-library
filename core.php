@@ -4,22 +4,20 @@ namespace Eleanor;
 use Eleanor\Classes\{E, Output};
 use Eleanor\Traits\FL4E;
 
-/** Encoding of Eleanor's files and internal string operations */
+/** @var string Encoding of Eleanor's files and internal string operations */
 const CHARSET = 'UTF-8';
 
-\mb_internal_encoding(CHARSET);
-
-/** @var Base domain name */
+/** @var string Base domain name */
 \defined('Eleanor\DOMAIN')||\define('Eleanor\DOMAIN',\filter_var($_SERVER['HTTP_HOST'] ?? '',\FILTER_VALIDATE_DOMAIN,\FILTER_FLAG_HOSTNAME) ? $_SERVER['HTTP_HOST'] : '');
 
-/** @var Base site path relative to the domain root with trailing slash */
+/** @var string Base site path relative to the domain root with trailing slash */
 \defined('Eleanor\SITEDIR')||\define('Eleanor\SITEDIR',\strrchr($_SERVER['SCRIPT_NAME'] ?? '','/',true).'/');
 
-/** @var Current request protocol prefix (http:// or https://) */
+/** @var string Current request protocol prefix (http:// or https://) */
 \defined('Eleanor\PROTOCOL')||\define('Eleanor\PROTOCOL',($_SERVER['HTTPS'] ?? '')=='on' ? 'https://' : 'http://');
 
-/** @var Internal base timestamp used for compact relative time storage */
-\defined('Eleanor\BASE_TIME')||\define('Eleanor\BASE_TIME',\mktime(0,0,0,1,1,2025));
+/** @var int Internal base timestamp used for compact relative time storage */
+\defined('Eleanor\BASE_TIME')||\define('Eleanor\BASE_TIME',\gmmktime(0,0,0,1,1,2025));
 
 /** Get the file path and line number where the error occurred.
  * @param null|string|object $filter Stack trace filter:
@@ -126,9 +124,9 @@ function AwareInclude(string$file,array$vars=[]):mixed
  * @param ?string $file Source file path
  * @param ?int $line Source line number
  * @param ?string $hint Suggested fix or additional diagnostic hint
- * @param ?array $input Data associated with the crash
+ * @param mixed $input Data associated with the crash
  * @return never */
-function BSOD(string$error,int|string$code,?string$file,?int$line,?string$hint=null,?array$input=null):never
+function BSOD(string$error,int|string$code,?string$file,?int$line,?string$hint=null,mixed$input=null):never
 {
 	try{
 		$Tpl=new Classes\Template(Library::$bsod);
@@ -151,7 +149,7 @@ function BSOD(string$error,int|string$code,?string$file,?int$line,?string$hint=n
 		\fwrite(\STDERR, $out);
 	else
 	{
-		Output::SendHeaders(Library::$bsodtype,503);
+		Output::SendHeaders(Library::$bsodtype,503,0);
 		echo$out;
 	}
 
@@ -368,7 +366,7 @@ abstract class Library extends Basic
 		/** @var callable Selective handler for errors (file, code): should return true if the error should be handled */
 		$handle_errors,
 
-		/** @var callable Selective handler for exceptions (Exception): should return true if the exception should be handled */
+		/** @var callable Selective handler for exceptions (Throwable): should return true if the exception should be handled */
 		$handle_exceptions;
 
 	/** @var bool Whether the script is running in CLI mode */
@@ -398,20 +396,15 @@ Library::$logs=\rtrim(\getenv('DOCUMENT_ROOT') ?: \getcwd(),\DIRECTORY_SEPARATOR
 Library::$handle_errors=fn($f)=>\str_starts_with($f,__DIR__) || \str_starts_with($f,\getenv('DOCUMENT_ROOT') ?: \getcwd());
 Library::$handle_exceptions=fn(\Throwable$E)=>\call_user_func(Library::$handle_errors,$E->getFile());
 
-Library::$old_error_handler=\set_error_handler(function($c,$error,$f,$l,$context=null):void{
+Library::$old_error_handler=\set_error_handler(function($c,$error,$f,$l):bool{
 	# Skip @ suppressed errors
 	if(!(\error_reporting() & $c))
-		return;
+		return true;
 
 	if(!\call_user_func(Library::$handle_errors,$f,$c))
-	{
-		if(Library::$old_error_handler)
-			\call_user_func(Library::$old_error_handler,$c,$error,$f,$l,$context);
+		return Library::$old_error_handler && \call_user_func(Library::$old_error_handler,$c,$error,$f,$l)!==false;
 
-		return;
-	}
-
-	if($c & (\E_ERROR | \E_USER_ERROR | \E_RECOVERABLE_ERROR))
+	if($c & (\E_USER_ERROR | \E_RECOVERABLE_ERROR))
 		$type='Error ';
 	elseif($c & (\E_WARNING | \E_USER_WARNING))
 		$type='Warning ';
@@ -422,16 +415,21 @@ Library::$old_error_handler=\set_error_handler(function($c,$error,$f,$l,$context
 	else
 		$type='';
 
-	new E($type.$error,E::PHP,file:$f,line:$l,input:$context)->Log();
+	new E($type.$error,E::PHP,file:$f,line:$l)->Log();
+
+	return true;
 });
 
 Library::$old_exception_handler=\set_exception_handler(function(\Throwable$E):void{
 	if(!\call_user_func(Library::$handle_exceptions,$E))
 	{
 		if(Library::$old_exception_handler)
+		{
 			\call_user_func(Library::$old_exception_handler,$E);
+			return;
+		}
 
-		return;
+		throw $E;
 	}
 
 	$f=$E->getFile();

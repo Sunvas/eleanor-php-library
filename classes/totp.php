@@ -1,5 +1,4 @@
-<?php
-# Eleanor PHP Library © 2026 --> https://eleanor-cms.com/library
+<?php # Eleanor PHP Library © 2026 · https://eleanor-cms.com/library
 namespace Eleanor\Classes;
 
 /** Lightweight TOTP helper based on HMAC-SHA256.

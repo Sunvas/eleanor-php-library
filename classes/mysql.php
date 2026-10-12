@@ -1,4 +1,4 @@
-<?php # Eleanor PHP Library © 2025 --> https://eleanor-cms.com/library
+<?php # Eleanor PHP Library © 2025 · https://eleanor-cms.com/library
 namespace Eleanor\Classes;
 
 use function Eleanor\BugFileLine;
@@ -8,9 +8,6 @@ class MySQL extends \Eleanor\Basic
 {
 	/** @var \MySQLi MySQLi driver instance */
 	readonly \MySQLi $M;
-
-	/** @var bool Whether the MySQLi instance is owned by this wrapper */
-	readonly bool $owned;
 
 	/** Connect to MySQL server
 	 * @see https://www.php.net/manual/en/mysqli.construct.php
@@ -28,7 +25,6 @@ class MySQL extends \Eleanor\Basic
 		if($host instanceof \MySQLi)
 		{
 			$this->M=$host;
-			$this->owned=false;
 			return;
 		}
 
@@ -41,22 +37,16 @@ class MySQL extends \Eleanor\Basic
 			throw new EM($E->getMessage(),EM::CONNECT,$E,...BugFileLine(),errno:$E->getCode(),params:\compact('host','user','db','port','socket'));
 		}
 
-		$M->autocommit(true);
-
-		if(!$M->set_charset($charset))
-			throw new EM($M->error,EM::OTHER,...BugFileLine(),errno:$M->errno,query:$charset);
+		try{
+			$M->set_charset($charset);
+		}catch(\mysqli_sql_exception$E){
+			throw new EM($E->getMessage(),EM::OTHER,$E,...BugFileLine(),errno:$E->getCode(),query:$charset);
+		}
 
 		$this->M=$M;
-		$this->owned=true;
 
 		if($sync)
 			$this->SyncTimeZone();
-	}
-
-	function __destruct()
-	{
-		if($this->owned)
-			$this->M->close();
 	}
 
 	/** Proxy for accessing MySQLi driver properties
@@ -79,12 +69,12 @@ class MySQL extends \Eleanor\Basic
 	function __call(string$n,array$a):mixed
 	{
 		if(\method_exists($this->M,$n))
-			return \call_user_func_array([$this->M,$n],$a);
+			return $this->M->$n(...$a);
 
 		return parent::__call($n,$a);
 	}
 
-	/** Synchronize MySQL session time zone with PHP time zone. This affects only TIMESTAMP fields.
+	/** Synchronize MySQL session time zone with PHP time zone.
 	 * @throws EM */
 	function SyncTimeZone():void
 	{
@@ -96,32 +86,12 @@ class MySQL extends \Eleanor\Basic
 		$this->Query("SET TIME_ZONE='$s'",null);
 	}
 
-	/** Start transaction */
-	function Transaction():void
-	{
-		$this->M->autocommit(false);
-	}
-
-	/** Commit transaction */
-	function Commit():void
-	{
-		$this->M->commit();
-		$this->M->autocommit(true);
-	}
-
-	/** Roll back transaction */
-	function Rollback():void
-	{
-		$this->M->rollback();
-		$this->M->autocommit(true);
-	}
-
 	/** Perform SQL query
 	 * @param string $q SQL query
 	 * @param ?int $mode Result mode. Pass null for resultless queries to use mysqli::real_query()
 	 * @throws EM
 	 * @return true|\mysqli_result True for resultless queries, MySQLi_result for result queries */
-	function Query(string$q,?int$mode=MYSQLI_STORE_RESULT):true|\mysqli_result
+	function Query(string$q,?int$mode=\MYSQLI_STORE_RESULT):true|\mysqli_result
 	{
 		try{
 			$R=$mode===null ? $this->M->real_query($q) : $this->M->query($q,$mode);
@@ -135,21 +105,18 @@ class MySQL extends \Eleanor\Basic
 		return $R;
 	}
 
-
-	const string IGNORE=' IGNORE';
-
 	/** Execute INSERT query
 	 * @param string $t Table name
 	 * @param array $d Data. Formats are described in Insert4 method
 	 * @param bool|string|array $ignore_odku IGNORE flag or contents for ON DUPLICATE KEY UPDATE structure
-	 * @param array $params Prepared statement parameters for ODKU
+	 * @param list<?scalar> $params Values for positional placeholders, in order (for ODKU).
 	 * @return int Insert ID
 	 * @throws EM */
 	function Insert(string$t,array$d,bool|string|array$ignore_odku=true,array$params=[]):int
 	{
 		if(\is_bool($ignore_odku))
 		{
-			$ext=$ignore_odku ? self::IGNORE : '';
+			$ext=$ignore_odku ? ' IGNORE' : '';
 			$odku='';
 		}
 		else
@@ -183,32 +150,29 @@ class MySQL extends \Eleanor\Basic
 	/** Execute REPLACE query
 	 * @param string $t Table name
 	 * @param array $d Data. Formats are described in Insert4 method
-	 * @param bool $ignore IGNORE flag
 	 * @return int Affected rows
 	 * @throws EM */
-	function Replace(string$t,array$d,bool$ignore=false):int
+	function Replace(string$t,array$d):int
 	{
-		$ext=$ignore ? self::IGNORE : '';
-
 		[$insert,$params]=$this::Insert4($d);
 
 		if(!$params)
 		{
-			$this->Query("REPLACE$ext INTO `$t` ".$insert,null);
+			$this->Query("REPLACE INTO `$t` ".$insert,null);
 
 			return $this->M->affected_rows;
 		}
 
-		$stmt=$this->Execute("REPLACE$ext INTO `$t` ".$insert,$params,false);
+		$stmt=$this->Execute("REPLACE INTO `$t` ".$insert,$params,false);
 		return [$stmt->affected_rows,$stmt->close()][0];
 	}
 
 	/** Generate INSERT clause for prepared statements
 	 * @param array $d Must not be empty. Data in one of the formats:
 	 *  [ 'field1'=>'value1', 'field2'=>'value2' ] or
-	 *  [ 'field1'=>[ 'values11', 'value12' ], 'field2'=>[ 'value21', 'value22' ] ] or
-	 *  [ ['field1'=>'value11', 'field2'=>'value12' ], ['field1'=>'value21', 'field2'=>'value22' ]  ]
-	 * @return array [string INSERT section,array $params] */
+	 *  [ 'field1'=>[ 'value11', 'value12' ], 'field2'=>[ 'value21', 'value22' ] ] or
+	 *  [ ['field1'=>'value11', 'field2'=>'value12'], ['field1'=>'value21', 'field2'=>'value22'] ]
+	 * @return array{string, list<mixed>} INSERT clause and parameters */
 	static function Insert4(array$d):array
 	{
 		$params=[];
@@ -271,16 +235,16 @@ class MySQL extends \Eleanor\Basic
 	 * @param string $t Table name
 	 * @param array $d Data for update
 	 * @param string|array $w Conditions (WHERE section without WHERE keyword).
-	 * @param array $params Prepared statement parameters for $w
+	 * @param list<?scalar> $params Values for positional placeholders in $w (string only)
 	 * @param bool $ignore IGNORE flag
 	 * @return int Amount of affected rows
 	 * @throws EM */
-	function Update(string$t,array$d,string|array$w='',array$params=[],bool$ignore=true):int
+	function Update(string$t,array$d,string|array$w,array$params=[],bool$ignore=true):int
 	{
 		if(!$d)
 			return 0;
 
-		$ext=$ignore ? self::IGNORE : '';
+		$ext=$ignore ? ' IGNORE' : '';
 		$q="UPDATE$ext `$t` SET ";
 		$params2=[];
 
@@ -314,16 +278,16 @@ class MySQL extends \Eleanor\Basic
 	/** Execute DELETE or TRUNCATE query
 	 * @param string $t Table name
 	 * @param string|array $w Conditions without WHERE keyword. When empty, the table will be truncated.
-	 * @param array $params Prepared statement parameters. In this case $w should be a string.
+	 * @param list<?scalar> $params Values for positional placeholders in $w (string only)
 	 * @param bool $ignore IGNORE flag
-	 * @return int Number of affected rows
+	 * @return int Number of affected rows (0 for TRUNCATE)
 	 * @throws EM */
-	function Delete(string$t,string|array$w='',array$params=[],bool$ignore=true):int
+	function Delete(string$t,string|array$w,array$params=[],bool$ignore=true):int
 	{
 		if(!$w and $params)
 			throw new EM('Prepared parameters without WHERE clause',EM::OTHER,...BugFileLine($this));
 
-		$ext=$ignore ? self::IGNORE : '';
+		$ext=$ignore ? ' IGNORE' : '';
 		$q=$w ? "DELETE$ext FROM `$t`".$this->Where($w) : "TRUNCATE TABLE `$t`";
 
 		if($params)
@@ -336,14 +300,14 @@ class MySQL extends \Eleanor\Basic
 		return $this->M->affected_rows;
 	}
 
-	/** Generate escaped sequence for IN() statement
-	 * @param array $a Data
-	 * @param bool $not Flag for NOT IN
-	 * @return string
+	/** Generate SQL comparison for zero, one, or multiple values
+	 * @param array $a Values to compare
+	 * @param bool $not Whether to negate the comparison
+	 * @return string SQL operator and escaped values
 	 * @throws EM */
 	function In(array$a,bool$not=false):string
 	{
-		if(count($a)==1)
+		if(\count($a)==1)
 			return($not ? '!=' : '=').$this->Escape(\array_first($a));
 
 		if(!$a)
@@ -416,7 +380,7 @@ class MySQL extends \Eleanor\Basic
 
 	/** Prepared statements shortcut
 	 * @param string $q Query
-	 * @param array $params Parameters
+	 * @param list<?scalar> $params Values for positional placeholders, in order
 	 * @param bool $result Whether to return MySQLi_result. When false, returns an open MySQLi_stmt that must be closed by caller.
 	 * @throws EM
 	 * @return \MySQLi_result | \MySQLi_stmt (depending on $result) */
@@ -453,7 +417,7 @@ class MySQL extends \Eleanor\Basic
 	/** When parameters are passed directly to mysqli::execute_query, "Each value is treated as a string."
 	 * This method binds parameters according to their types.
 	 * @param \MySQLi_stmt $stmt
-	 * @param array $params Parameters
+	 * @param list<?scalar> $params Values for positional placeholders, in order
 	 * @return bool
 	 * @throws \mysqli_sql_exception|EM */
 	static function BindParams(\MySQLi_stmt$stmt,array$params):bool
@@ -463,7 +427,7 @@ class MySQL extends \Eleanor\Basic
 		foreach($params as $name=>&$p)
 			if(\is_string($p))
 				$types.='s';
-			elseif(\is_int($p))
+			elseif(\is_int($p) || \is_null($p))
 				$types.='i';
 			elseif(\is_float($p))
 				$types.='d';

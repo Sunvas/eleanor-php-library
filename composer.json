@@ -30,9 +30,7 @@
   },
   "suggest": {
     "ext-mysqli": "Required for MySQL support",
-    "ext-memcache": "Required for Memcache cache engine",
-    "ext-memcached": "Required for Memcached cache engine",
-    "ext-shmop": "Required for shared memory cache engine"
+    "ext-memcached": "Required for Memcached cache engine"
   },
   "autoload": {
     "files": [

@@ -1,8 +1,7 @@
-<?php
-# Eleanor PHP Library © 2025 --> https://eleanor-cms.com/library
+<?php # Eleanor PHP Library © 2025 · https://eleanor-cms.com/library
 namespace Eleanor\Classes\Cache;
 
-use Eleanor\Classes\E;
+use Eleanor\Classes\{E, Files};
 use const Eleanor\BASE_TIME;
 
 /** Cache engine based on files with serialized content */
@@ -58,13 +57,20 @@ class Serialized implements \Eleanor\Interfaces\Cache
 			return null;
 		}
 
-		$s=\file_get_contents($f);
+		$fh=Files::LockFile($f,'rb',\LOCK_SH);
 
-		if($s===false)
+		if($fh===false)
 		{
+			Fail:
 			new E('Unable to load cache file',E::SYSTEM,file:$f,line:null)->Log();
 			return null;
 		}
+
+		$s=\stream_get_contents($fh);
+		\fclose($fh);
+
+		if($s===false)
+			goto Fail;
 
 		return \str_ends_with($s,' ') ? \substr($s,0,-1) : \unserialize($s,['allowed_classes'=>false]);
 	}

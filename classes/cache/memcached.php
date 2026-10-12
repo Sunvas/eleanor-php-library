@@ -1,5 +1,4 @@
-<?php
-# Eleanor PHP Library © 2025 --> https://eleanor-cms.com/library
+<?php # Eleanor PHP Library © 2025 · https://eleanor-cms.com/library
 namespace Eleanor\Classes\Cache;
 
 use Eleanor\Classes\E;
@@ -7,11 +6,8 @@ use Eleanor\Classes\E;
 /** Adapter for Memcached cache engine */
 class Memcached implements \Eleanor\Interfaces\Cache
 {
-	/** @var string Memcached server host */
-	static string $host='localhost';
-
-	/** @var int Memcached server port */
-	static int $port=11211;
+	/** @var array[] Memcached servers pool */
+	static array $servers=[['localhost',11211]];
 
 	/** @var \Memcached Memcached client instance */
 	readonly \Memcached $M;
@@ -23,10 +19,12 @@ class Memcached implements \Eleanor\Interfaces\Cache
 		$this->M=new \Memcached;
 
 		# Since this cache engine is highly environment-specific, valid configuration values are recommended
-		if(!$this->M->addServer(static::$host,static::$port))
+		$this->M->addServers(static::$servers);
+
+		if(!$this->M->getVersion())
 			throw new E('Memcached server is unavailable',E::SYSTEM,
 				hint:'Try removing the file '.__FILE__,
-				input:['host'=>static::$host,'port'=>static::$port]
+				input:static::$servers
 			);
 	}
 
@@ -36,6 +34,8 @@ class Memcached implements \Eleanor\Interfaces\Cache
 	 * @param int $ttl Time To Live in seconds. When set to 0, the cache never expires */
 	function Put(string$k,mixed$v,int$ttl=86400):void
 	{
+		$ttl=$ttl>2592000 ? \time()+$ttl : \max(0,$ttl);
+
 		if(!$this->M->set($this->prefix.$k,$v,$ttl))
 			new E('Unable to store value in Memcached',E::SYSTEM,input:[
 				'key'=>$k,

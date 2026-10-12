@@ -1,5 +1,4 @@
-<?php
-# Eleanor PHP Library © 2025 --> https://eleanor-cms.com/library
+<?php # Eleanor PHP Library © 2025 · https://eleanor-cms.com/library
 namespace Eleanor\Classes;
 
 use function Eleanor\{BugFileLine, AwareInclude};
@@ -138,9 +137,9 @@ class Template extends \Eleanor\Abstracts\Append implements \ArrayAccess
 	/** Template source
 	 * @param string $n Template name
 	 * @param array $a Arguments
-	 * @return string
+	 * @return string|self
 	 * @throws E */
-	protected function _(string$n,...$a):string
+	function __invoke(string$n,...$a):string|self
 	{
 		while($this->queue)
 		{
@@ -171,8 +170,12 @@ class Template extends \Eleanor\Abstracts\Append implements \ArrayAccess
 			elseif(\is_file($item))
 			{
 				\ob_start();
-				$content=AwareInclude($item);
-				\ob_end_clean();
+
+				try{
+					$content=AwareInclude($item);
+				}finally{
+					\ob_end_clean();
+				}
 
 				if(\is_array($content))
 					$this->loaded[]=[Template_Type::array,$content];
@@ -210,7 +213,7 @@ class Template extends \Eleanor\Abstracts\Append implements \ArrayAccess
 				$result=$Type->Get($n,$a+$vars,$item);
 
 			if(null!==$result)
-				return $result;
+				return parent::__invoke($result);
 		}
 
 		throw new E("Template '$n' not found",E::PHP,...BugFileLine($this));
@@ -224,9 +227,15 @@ class Template extends \Eleanor\Abstracts\Append implements \ArrayAccess
 		if($offset===null)
 			$this->queue[]=$value;
 		elseif(($value instanceof \Closure) && new \ReflectionFunction($value)->isStatic())
+		{
 			$this->computed[$offset]=$value;
+			unset($this->default[$offset]);
+		}
 		else
+		{
 			$this->default[$offset]=$value;
+			unset($this->computed[$offset]);
+		}
 	}
 
 	/** Check default variable availability

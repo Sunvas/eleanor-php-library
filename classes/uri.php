@@ -1,5 +1,4 @@
-<?php
-# Eleanor PHP Library © 2025 --> https://eleanor-cms.com/library
+<?php # Eleanor PHP Library © 2025 · https://eleanor-cms.com/library
 namespace Eleanor\Classes;
 
 /** Relative URI generator */
@@ -32,13 +31,7 @@ class Uri extends \Eleanor\Basic
 	{
 		# It is guaranteed that we have Clean URL here
 		if(isset($_SERVER['CLEAN_URI']))
-		{
-			$uri=$_SERVER['CLEAN_URI'];
-
-			# PHP 8.6: migrate to pipe operator
-			return \substr($uri,\strlen(\Eleanor\SITEDIR))
-				|> \urldecode(...);
-		}
+			return \substr($_SERVER['CLEAN_URI'],\strlen(\Eleanor\SITEDIR));
 
 		$uri=$_SERVER['REQUEST_URI'] ?? '';
 
@@ -52,7 +45,7 @@ class Uri extends \Eleanor\Basic
 
 		[$uri]=\explode('?',static::$raw, 2);
 
-		return \urldecode($uri);
+		return \rawurldecode($uri);
 	}
 
 	/** Generate relative URI
@@ -65,7 +58,7 @@ class Uri extends \Eleanor\Basic
 		$r=[];
 
 		foreach($slugs as $v)
-			$r[]=\is_int($v) ? $v : \urlencode($v);
+			$r[]=\is_int($v) ? $v : \rawurlencode($v);
 
 		return \join('/',$r).($r ? $ending : '').($q ? static::Query($q) : '');
 	}

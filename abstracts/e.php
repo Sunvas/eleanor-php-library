@@ -1,5 +1,4 @@
-<?php
-# Eleanor PHP Library © 2025 --> https://eleanor-cms.com/library
+<?php # Eleanor PHP Library © 2025 · https://eleanor-cms.com/library
 namespace Eleanor\Abstracts;
 
 use Eleanor\Classes\Files,
@@ -88,7 +87,12 @@ abstract class E extends \Exception implements Loggable
 			\rename($path2json,$path.".$salt.corrupt");
 		}
 
-		$exists=isset($json[$id][0],$json[$id][1],$json[$id][2]);
+		$exists=isset($json[$id][0],$json[$id][1],$json[$id][2])
+			&& \is_int($json[$id][0])
+			&& \is_int($json[$id][1])
+			&& \is_array($json[$id][2])
+			&& \min($json[$id][0],$json[$id][1])>=0;
+
 		$size=$is_log ? \filesize($path2log) : 0;
 
 		# Check if the entry fits into the existing log file
@@ -190,7 +194,7 @@ abstract class E extends \Exception implements Loggable
 			{
 				$chunk=\fread($fh,static::CHUNK_SIZE);
 
-				if(\bzwrite($hbz,$chunk)!==\strlen($chunk))
+				if($chunk===false or \bzwrite($hbz,$chunk)!==\strlen($chunk))
 				{
 					\bzclose($hbz);
 					\fclose($fh);
@@ -220,7 +224,7 @@ abstract class E extends \Exception implements Loggable
 			{
 				$chunk=\fread($fh,static::CHUNK_SIZE);
 
-				if(\gzwrite($hgz,$chunk)!==\strlen($chunk))
+				if($chunk===false or \gzwrite($hgz,$chunk)!==\strlen($chunk))
 				{
 					\gzclose($hgz);
 					\fclose($fh);

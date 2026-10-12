@@ -1,5 +1,4 @@
-<?php
-# Eleanor PHP Library © 2025 --> https://eleanor-cms.com/library
+<?php # Eleanor PHP Library © 2025 · https://eleanor-cms.com/library
 namespace Eleanor\Classes;
 
 use Eleanor\Enums\DateFormat;
@@ -56,7 +55,7 @@ class L10n extends \Eleanor\Basic implements \ArrayAccess, \Eleanor\Interfaces\L
 	/** Get localized value from existing l10n data
 	 * @param array $l10n Localization values indexed by language code
 	 * @param mixed $d Default value returned when localization is not found
-	 * @param string $f Fallback l10n key
+	 * @param string $f Fallback language code
 	 * @return mixed */
 	static function Item(array$l10n,mixed$d=null,string$f=''):mixed
 	{

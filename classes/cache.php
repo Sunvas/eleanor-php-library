@@ -16,7 +16,7 @@ class Cache extends \Eleanor\Basic
 	protected const int JSON=JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE;
 
 	/** @param ?string $path Path to the directory where cache files are stored.
-	 *     If null, $_SERVER['DOCUMENT_ROOT'].'/cache' is used.
+	 *     If null, DOCUMENT_ROOT environment variable or current working directory is used, with /cache appended.
 	 *     If empty, the system temporary directory is used.
 	 * @throws E */
 	function __construct(?string$path=null)
@@ -30,14 +30,6 @@ class Cache extends \Eleanor\Basic
 		$engines=__DIR__.'/cache/';
 		$this->backup=$path.\DIRECTORY_SEPARATOR;
 
-		if(\class_exists('\\Memcache',false) and \is_file($engines.'memcache.php'))
-			try{
-				$this->Engine=new Cache\Memcache(DOMAIN);
-				return;
-			}catch(E$E){
-				$E->Log();
-			}
-
 		if(\class_exists('\\Memcached',false) and \is_file($engines.'memcached.php'))
 			try{
 				$this->Engine=new Cache\Memcached(DOMAIN);
@@ -46,14 +38,11 @@ class Cache extends \Eleanor\Basic
 				$E->Log();
 			}
 
-		if(\extension_loaded('shmop') and \is_file($engines.'shmop.php'))
-			$this->Engine=new Cache\Shmop($this->backup);
-		else
-			$this->Engine=new Cache\Serialized($this->backup);
+		$this->Engine=new Cache\Serialized($this->backup);
 	}
 
-	/** Store value by cache key.
-	 * Passing null as value removes the cache entry.
+	/** Store value by cache key. Passing null as value removes the cache entry.
+	 * Backup values are JSON-encoded; object types are not preserved.
 	 * @param string $key Cache key
 	 * @param mixed $value Value to store
 	 * @param int $ttl Time To Live in seconds. When set to 0, the cache never expires
@@ -108,13 +97,20 @@ class Cache extends \Eleanor\Basic
 		if(!\is_file($f))
 			return null;
 
-		$json=\file_get_contents($f);
+		$fh=Files::LockFile($f,'rb',\LOCK_SH);
 
-		if($json===false)
+		if($fh===false)
 		{
+			Fail:
 			new E('Unable to load cache backup',E::SYSTEM,file:$f,line:null)->Log();
 			return null;
 		}
+
+		$json=\stream_get_contents($fh);
+		\fclose($fh);
+
+		if($json===false)
+			goto Fail;
 
 		$json=\json_decode($json,true);
 		$code=\json_last_error();

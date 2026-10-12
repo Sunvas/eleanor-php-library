@@ -4,21 +4,22 @@ namespace Eleanor\Classes;
 /** HTTP response output helper */
 class Output extends \Eleanor\Basic
 {
-	/** @var Powered-by HTTP header. Feel free to modify it whatever you want! */
+	/** @var string Powered-by HTTP header. Feel free to modify it whatever you want! */
 	protected const string POWERED='X-Powered-CMS: Eleanor PHP Library https://eleanor-cms.com/library';
 
-	/** Attempt to return 304 http code (Not Modified) when browser's cache is up to date
-	 * @param string $etag ETag for checking (via str_contains)
+	/** Attempt to return 304 (Not Modified) or 412 (Precondition Failed) when the client's cache is up to date.
+	 * @param string $etag ETag for exact comparison
+	 * @param bool $e304 Whether the request method is GET or HEAD
 	 * @return bool */
-	static function Return304(string$etag=''):bool
+	static function Return304(string$etag='',bool$e304=true):bool
 	{
 		$if_match=$_SERVER['HTTP_IF_NONE_MATCH'] ?? '';
 
 		if($etag!=='')
-			$match=\str_contains($if_match,$etag);
+			$match=$if_match==="\"$etag\"";
 
 		# ETag contains expired time
-		elseif(\preg_match('#(?:^|")e=(\d{,12})#',$if_match,$matches)>0)
+		elseif(\preg_match('#"e=(\d{1,12})"#',$if_match,$matches)>0)
 		{
 			$timestamp=\Eleanor\BASE_TIME+(int)$matches[1];
 			$match=$timestamp>=\time();
@@ -27,7 +28,7 @@ class Output extends \Eleanor\Basic
 			return false;
 
 		if($match)
-			\header(static::POWERED,true,304);
+			\header(static::POWERED,true,$e304 ? 304 : 412);
 
 		return $match;
 	}
@@ -61,7 +62,12 @@ class Output extends \Eleanor\Basic
 	 * @param string ...$a Additional Link header parameters */
 	static function Link(string$url,string$rel='preconnect',string...$a):void
 	{
-		static::$links[]="<$url>; rel=$rel".($a ? '; '.\http_build_query($a,'','; ') : '');
+		$extra='';
+
+		foreach($a as $k=>$v)
+			$extra.='; '.(\is_int($k) ? $v : $k.'="'.\addcslashes($v,'\"').'"');
+
+		static::$links[]="<$url>; rel=$rel".$extra;
 	}
 
 	/** @var The most used mime types for SendHeaders */

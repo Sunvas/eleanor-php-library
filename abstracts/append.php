@@ -1,12 +1,9 @@
-<?php
-# Eleanor PHP Library © 2025 --> https://eleanor-cms.com/library
+<?php # Eleanor PHP Library © 2025 · https://eleanor-cms.com/library
 namespace Eleanor\Abstracts;
-use Eleanor\Classes\E;
 
 /** Fluent string builder based on sequential method calls.
  * Each dynamic method call appends its generated string to an internal accumulator. Casting the object to string
- * returns the accumulated result and clears it.
- * Calling the object directly returns a single generated fragment without affecting the accumulator. */
+ * returns the accumulated result and clears it. */
 abstract class Append extends \Eleanor\Basic implements \Stringable
 {
 	/** @var bool Whether this object is the primary builder instance. Each fluent chain operates on a cloned secondary instance. */
@@ -40,13 +37,18 @@ abstract class Append extends \Eleanor\Basic implements \Stringable
 		return $s;
 	}
 
-	/** Generate a single fragment without appending it to the accumulator.
-	 * @param string $n Fragment name
-	 * @param mixed ...$a Fragment arguments
-	 * @return string */
-	function __invoke(string$n,...$a):string
+	/** Append a fragment to secondary instances or return it for primary instances.
+	 * @param string $n Fragment
+	 * @param mixed ...$a Additional arguments
+	 * @return string|self String for primary instances, self for secondary instances */
+	function __invoke(string$n,...$a):string|self
 	{
-		return $this->_($n,...$a);
+		if($this->primary)
+			return $n;
+
+		$this->storage.=$n;
+
+		return $this;
 	}
 
 	/** Fluent interface implementation: generates a fragment and appends it to the accumulator.
@@ -58,20 +60,11 @@ abstract class Append extends \Eleanor\Basic implements \Stringable
 		if($this->primary)
 		{
 			$O=$this->clone;
-			$O->storage.=$O->_($n,...$a);
-
-			return $O;
+			return $O($n,...$a);
 		}
 
-		$this->storage.=$this->_($n,...$a);
-
-		return $this;
+		return $this($n,...$a);
 	}
-
-	/** Generate a string fragment by name.
-	 * @param string $n Fragment name
-	 * @param mixed ...$a Fragment arguments */
-	abstract protected function _(string$n,...$a):string;
 }
 
 # Not required here because class name matches filename

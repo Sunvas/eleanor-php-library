@@ -1,6 +1,7 @@
-<?php
-# Eleanor PHP Library © 2025 --> https://eleanor-cms.com/library
+<?php # Eleanor PHP Library © 2025 · https://eleanor-cms.com/library
 namespace Eleanor\Classes;
+
+use function Eleanor\BugFileLine;
 
 /** Collection of functions for working with files */
 class Files extends \Eleanor\Basic
@@ -55,6 +56,9 @@ class Files extends \Eleanor\Basic
 		if($source===false or $source==$destination or \str_starts_with($destination,$source.\DIRECTORY_SEPARATOR))
 			return false;
 
+		if(!\is_dir($destination) and !\mkdir($destination,0755,true))
+			return false;
+
 		# PHP 8.6: migrate to pipe operator
 		return \array_all(
 			\array_diff(\scandir($source),['.','..']),
@@ -62,18 +66,22 @@ class Files extends \Eleanor\Basic
 		);
 	}
 
-	/** Remove file or directory
-	 * @param string $path
-	 * @return bool */
+	/** Recursively delete a file or directory, or unlink a symbolic link.
+	 * Existing files and directories must be specified using canonical absolute paths.
+	 * @param string $path Path to the file or directory
+	 * @return bool True on success or if the path does not exist
+	 * @throws E If the path is not canonical */
 	static function Delete(string$path):bool
 	{
 		$path=\rtrim($path,\DIRECTORY_SEPARATOR);
 
-		if(\in_array($path,['','.','..']))
-			return false;
-
 		if(\is_link($path))
 			return \unlink($path);
+
+		$real=\realpath($path);
+
+		if($real!==$path)
+			return $real===false ?: throw new E('Non-canonical path is not allowed',E::PHP,...BugFileLine());
 
 		if(\is_dir($path))
 		{
@@ -103,6 +111,7 @@ class Files extends \Eleanor\Basic
 			return null;
 
 		$size=\fstat($stream)['size'] ?? 0;
+		$length=\min($length,\max(0,$size-$offset));
 		$diff=$len-$length;
 
 		if($diff==0 and $offset<$size)
@@ -126,21 +135,26 @@ class Files extends \Eleanor\Basic
 			# If replacement is longer than removed fragment
 			if($diff>0)
 			{
-				$step=1;
-				$limiter=$offset+$length;
+				$start=$offset+$length;
+				$end=$size;
 
-				do
+				while($end>$start)
 				{
-					# Gradually move the contents of the file, expanding the insertion area.
-					$i=\max($size-$buf*$step++,$limiter);
+					$i=\max($start,$end-$buf);
 
 					\fseek($stream,$i);
-					$data=\fread($stream,$buf);
+					$data=\fread($stream,$end-$i);
+
+					if($data===false)
+						return null;
+
 					\fseek($stream,$i+$diff);
 
 					if(\fwrite($stream,$data)!==\strlen($data))
 						return null;
-				}while($i>$limiter);
+
+					$end=$i;
+				}
 			}
 			else
 			{
@@ -150,11 +164,12 @@ class Files extends \Eleanor\Basic
 					$data=\fread($stream,\min($buf,$size-$i));
 					\fseek($stream,$i+$diff);
 
-					if(\fwrite($stream,$data)!==\strlen($data))
+					if($data===false or \fwrite($stream,$data)!==\strlen($data))
 						return null;
 				}
 
-				\ftruncate($stream,$size+$diff);
+				if(!\ftruncate($stream,$size+$diff))
+					return null;
 			}
 
 			if($len>0)

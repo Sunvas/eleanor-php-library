@@ -1,5 +1,4 @@
-<?php
-# Eleanor PHP Library © 2026 --> https://eleanor-cms.com/library
+<?php # Eleanor PHP Library © 2026 · https://eleanor-cms.com/library
 namespace Eleanor\Classes;
 
 /** Class provides convenient text formatting for terminal output using ANSI escape sequences. It supports foreground
@@ -43,8 +42,11 @@ class CLI extends \Eleanor\Abstracts\Append
 		parent::__construct();
 
 		if($style)
-			$this->storage=$this->_($style,$text);
-		elseif($text)
+		{
+			$this->storage=$this($style,$text);
+			$this->length=\strlen($text);
+		}
+		elseif($text!=='')
 			$this->concat($text);
 	}
 
@@ -83,9 +85,9 @@ class CLI extends \Eleanor\Abstracts\Append
 	/** Styler
 	 * @param string $n Style or color
 	 * @param string ...$a Text
-	 * @return string
+	 * @return string|self
 	 * @throws E */
-	protected function _(string$n,...$a):string
+	function __invoke(string$n,...$a):string|self
 	{
 		$code=match($n){
 			# Colors for text
@@ -139,6 +141,9 @@ class CLI extends \Eleanor\Abstracts\Append
 
 		$s=\join('',$a);
 
+		if($this->primary)
+			return "\e[{$code}m".$s;
+
 		# If text is provided
 		if($s!=='')
 		{
@@ -147,14 +152,14 @@ class CLI extends \Eleanor\Abstracts\Append
 			$this->length+=\strlen($s);
 			$this->opened=false;
 
-			return $c.$s;
+			return parent::__invoke($c.$s);
 		}
 
 		# Open style sequence without writing text yet
 		$s=$this->opened ? ';' : "\e[";
 		$this->opened=true;
 
-		return $s.$code;
+		return parent::__invoke($s.$code);
 	}
 
 	/** Writing content to a stream

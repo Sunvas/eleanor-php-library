@@ -1,6 +1,6 @@
-<?php
-# Eleanor PHP Library © 2025 --> https://eleanor-cms.com/library
+<?php # Eleanor PHP Library © 2025 · https://eleanor-cms.com/library
 namespace Eleanor\Classes\L10n;
+
 use Eleanor\Enums\DateFormat;
 
 /** English language support */
@@ -26,10 +26,12 @@ class En extends \Eleanor\Basic implements \Eleanor\Interfaces\L10n
 		if(!$d)
 			$d=\time();
 		elseif(\is_string($d))
+		{
 			$d=\strtotime($d);
 
-		if(!$d)
-			return '';
+			if($d===false)
+				return '';
+		}
 
 		return match($f){
 			DateFormat::Date=>\date('Y-m-d',$d),

@@ -1,5 +1,4 @@
-<?php
-# Eleanor PHP Library © 2025 --> https://eleanor-cms.com/library
+<?php # Eleanor PHP Library © 2025 · https://eleanor-cms.com/library
 namespace Eleanor\Classes;
 
 /** Specialized exception for MySQL-related errors */
@@ -100,6 +99,7 @@ Host: {$data['host']}
 Port: {$data['port']}
 User: {$data['user']}
 Database: {$data['db']}
+
 LOG;
 
 				if(isset($this->params['socket']))
@@ -107,64 +107,42 @@ LOG;
 					$data['socket']=$this->params['socket'] ?? '-';
 					$log.='Socket: '.$data['socket'].\PHP_EOL;
 				}
-
-				$log.=<<<LOG
-File: {$data['f']}[{$data['l']}]
-Last happened: {$data['d']}, total: {$data['n']}
-LOG;
 			break;
 
 			case self::QUERY:
 				$data['q']=$this->query;
-
-				$log.=<<<LOG
-Query: {$data['q']}
-File: {$data['f']}[{$data['l']}]
-Last happened: {$data['d']}, total: {$data['n']}
-LOG;
+				$log.='Query: '.$this->query.\PHP_EOL;
 			break;
 
 			case self::PREPARED:
 				$data['q']=$this->query;
 				$data['p']=\print_r($this->params,true);
-
 				$log.=<<<LOG
 Query: {$data['q']}
 Params: {$data['p']}
-File: {$data['f']}[{$data['l']}]
-Last happened: {$data['d']}, total: {$data['n']}
+
 LOG;
 			break;
 
 			case self::VALUE:
 				$data['q']=$this->query;
-
-				$log.=<<<LOG
-Field name: {$data['q']}
-File: {$data['f']}[{$data['l']}]
-Last happened: {$data['d']}, total: {$data['n']}
-LOG;
+				$log.='Field name: '.$this->query.\PHP_EOL;
 			break;
 
 			case self::OTHER:
 				if($this->query)
 				{
 					$data['q']=$this->query;
-					$log.='Query: '.$this->query.\PHP_EOL;
+					$log.='Input: '.$this->query.\PHP_EOL;
 				}
 
-				$log.=<<<LOG
-File: {$data['f']}[{$data['l']}]
-Last happened: {$data['d']}, total: {$data['n']}
-LOG;
 			break;
+		}
 
-			default:
-				$log.=<<<LOG
+		$log.=<<<LOG
 File: {$data['f']}[{$data['l']}]
 Last happened: {$data['d']}, total: {$data['n']}
 LOG;
-		}
 
 		return $log;
 	}
