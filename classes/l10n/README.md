@@ -2,7 +2,7 @@
 
 # Localization Helpers Directory
 
-This directory contains localization helper classes used by the Eleanor PHP Library. Localization helpers provide language-specific formatting logic that cannot be represented as simple translation strings. Typical examples are date formatting, plural forms, transliteration, and other grammar-dependent operations.
+This directory contains localization helper classes used by the Eleanor PHP Library. Localization helpers provide language-specific formatting logic that cannot be represented as simple translation strings. Typical examples are date formatting, plural forms and other grammar-dependent operations.
 
 ## Namespace
 
@@ -49,7 +49,6 @@ The method should format a timestamp or date/time string according to the reques
 Helpers may define additional language-specific methods, such as:
 
 - `Plural()` for plural word forms;
-- `Translit()` for language-specific transliteration;
 - internal helpers for date/month name formatting.
 
 These methods are not part of the shared interface unless they are explicitly needed by generic library code.
@@ -63,19 +62,4 @@ To add a new helper:
 3. Implement `Eleanor\Interfaces\L10n`.
 4. Provide the required `Date()` method and any additional language-specific helpers.
 
-Example:
-
-```php
-<?php
-namespace Eleanor\Classes\L10n;
-
-use Eleanor\Enums\DateFormat;
-
-class De extends \Eleanor\Basic implements \Eleanor\Interfaces\L10n
-{
-    static function Date(int|string $d=0, DateFormat $f=DateFormat::HumanDateTime): string
-    {
-        // Language-specific formatting.
-    }
-}
-```
+See the existing [English](en.php) and [Russian](ru.php) implementations for working examples. Set `Eleanor\Classes\L10n::$code` to select the language. Translation files are described in [l10n/](../../l10n/README.md).

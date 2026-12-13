@@ -11,12 +11,20 @@ class Files extends \Eleanor\Basic
 	 * @param string $mode fopen mode
 	 * @param int $lock Lock mode, default is exclusive
 	 * @return resource|false */
-	static function LockFile(string$path,string$mode='w',int$lock=\LOCK_EX):mixed
+	static function LockFile(string$path,string$mode='c',int$lock=\LOCK_EX):mixed
 	{
-		$fh=\fopen($path,$mode);
+		$context=\stream_context_create([
+			'stream'=>[
+				'error_mode'=>\StreamErrorMode::Silent,
+			],
+		]);
+		$fh=\fopen($path,$mode,false,$context);
 
 		if($fh===false)
+		{
+			static::LogStreamErrors($path);
 			return false;
+		}
 
 		if(!\flock($fh,$lock))
 		{
@@ -25,6 +33,20 @@ class Files extends \Eleanor\Basic
 		}
 
 		return $fh;
+	}
+
+	/** Log all stored stream errors as system errors. Call immediately after a failed stream operation that stores errors.
+	 * @param string $f File path associated with the failed operation
+	 * @param bool $clear Whether to clear the stored stream errors after retrieving them */
+	static function LogStreamErrors(string$f,bool$clear=true):void
+	{
+		$errors=\stream_last_errors();
+
+		if($clear)
+			\stream_clear_errors();
+
+		foreach ($errors as $error)
+		    new E($error->message,E::SYSTEM,file:$f,line:0)->Log();
 	}
 
 	/** Copy file or directory
@@ -59,11 +81,13 @@ class Files extends \Eleanor\Basic
 		if(!\is_dir($destination) and !\mkdir($destination,0755,true))
 			return false;
 
-		# PHP 8.6: migrate to pipe operator
-		return \array_all(
-			\array_diff(\scandir($source),['.','..']),
-			fn($entry)=>static::Copy($source.\DIRECTORY_SEPARATOR.$entry,$destination.\DIRECTORY_SEPARATOR.$entry)
-		);
+		$entries=\scandir($source);
+
+		if($entries===false)
+			return false;
+
+		return \array_diff($entries,['.','..'])
+			|> \array_all(?,fn($entry)=>static::Copy($source.\DIRECTORY_SEPARATOR.$entry,$destination.\DIRECTORY_SEPARATOR.$entry));
 	}
 
 	/** Recursively delete a file or directory, or unlink a symbolic link.
@@ -111,7 +135,7 @@ class Files extends \Eleanor\Basic
 			return null;
 
 		$size=\fstat($stream)['size'] ?? 0;
-		$length=\min($length,\max(0,$size-$offset));
+		$length=\clamp($size-$offset,0,$length);
 		$diff=$len-$length;
 
 		if($diff==0 and $offset<$size)

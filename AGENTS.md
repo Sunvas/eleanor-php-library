@@ -1,186 +1,81 @@
-# AGENTS.md
+# Eleanor PHP Library — Development Guidelines
 
-## Eleanor PHP Library
+## Philosophy
 
-This document describes the development principles of Eleanor PHP Library.
+Eleanor PHP Library is a lightweight, framework-independent PHP toolbox, not an application framework.
 
-The library intentionally follows its own architecture and conventions.
-When contributing code, documentation, tests, or suggestions, preserve the
-existing design instead of replacing it with currently popular practices.
+Preserve its architecture, explicit behavior, compact implementation, and independence from external ecosystems.
 
----
+Prefer removing unnecessary code over introducing new abstractions.
 
-# Philosophy
+## PHP compatibility
 
-Eleanor PHP Library is designed to be:
+- Target PHP 8.6 or higher.
+- Use modern native PHP features when they simplify the implementation.
+- Do not introduce compatibility layers for older PHP versions.
+- Do not introduce deprecated functionality.
+- Do not adopt new syntax merely for the sake of using it.
 
-- frameworkless;
-- lightweight;
-- fast;
-- predictable;
-- easy to debug;
-- suitable for shared hosting.
+## Architecture
 
-Dependencies are avoided whenever possible.
+- Keep Composer optional.
+- Preserve the existing namespace-aware autoloader.
+- Avoid mandatory routing, dependency injection containers, and framework-controlled application lifecycles.
+- Keep public APIs stable unless a change has a clear technical justification.
+- Prefer lazy initialization for expensive objects.
+- Introduce external dependencies only when native PHP cannot provide a reasonable solution.
 
-The library should remain understandable after years of maintenance.
+## Coding style
 
-Simple solutions are preferred over sophisticated ones.
+Follow the formatting and conventions of the surrounding code.
 
----
+- Use tabs for indentation.
+- Use compact expressions and parameter declarations.
+- Preserve the existing brace style.
+- Use `#` for single-line implementation comments.
+- Use natural technical English for comments and PHPDoc.
+- Preserve the project's method naming conventions.
+- Prefer concise variable names, normally no longer than eight characters.
+- Preserve established abbreviations and domain terminology.
+- Do not reformat unrelated code.
 
-# Architecture
+Use native PHP types instead of redundant PHPDoc annotations whenever possible, while retaining useful behavioral descriptions.
 
-The project is intentionally independent of PSR, Composer, dependency injection
-containers, routers, and other large ecosystems.
+## Performance
 
-Do not introduce abstractions that solve problems the library does not have.
+- Avoid unnecessary allocations, intermediate arrays, and repeated operations.
+- Avoid unnecessary filesystem access and database queries.
+- Prefer native language constructs over equivalent userland implementations.
+- Do not claim performance improvements without evidence.
+- Do not sacrifice correctness for micro-optimizations.
 
-Prefer explicit code over hidden magic.
+## Error handling
 
-Lazy initialization is encouraged for expensive objects.
+Preserve the existing exception classification and logging infrastructure.
 
-Public APIs should remain stable whenever possible.
+Respect documented return-value contracts. An unsuccessful operation does not necessarily require an exception.
 
----
+Do not introduce additional error-handling layers without a concrete reason.
 
-# Compatibility
+## Documentation
 
-The library targets modern PHP.
+- Keep documentation consistent with actual implementation.
+- Maintain English and Russian README files separately.
+- Avoid duplicating information across directory-level README files.
+- Describe behavior, intent, and non-obvious constraints rather than restating the implementation.
+- Keep PHPDoc concise and use imperative descriptions such as "Get", "Create", "Return", and "Generate".
+- Describe boolean parameters using "Whether..." where appropriate.
 
-Do not add compatibility code for obsolete PHP versions.
+## Code review
 
-Avoid dependencies on extensions that are not commonly available.
+Distinguish confirmed defects, potential risks, and optional improvements.
 
----
+- Explain the practical consequences of identified problems.
+- Prefer minimal, targeted fixes.
+- Respect intentional architectural decisions.
+- Do not propose speculative abstractions or large rewrites without justification.
+- Verify language-specific behavior against documentation for the target PHP version.
+- Clearly distinguish executed tests from static analysis.
+- Do not claim successful execution on a PHP version that was not actually used.
 
-# Performance
-
-Performance matters.
-
-However:
-
-- readability is more important than micro-optimizations;
-- optimizations should remain understandable;
-- avoid unnecessary allocations;
-- avoid unnecessary filesystem access;
-- avoid unnecessary database queries.
-
-When object creation can reasonably be delayed, prefer lazy initialization.
-
----
-
-# Error handling
-
-Errors should be explicit.
-
-Unexpected situations should throw meaningful exceptions.
-
-Diagnostic information is more valuable than silent failures.
-
-Logging should remain useful for debugging production systems.
-
----
-
-# Documentation
-
-Documentation is part of the source code.
-
-Comments and PHPDoc should explain behavior, intent, or rationale rather
-than repeat what is already obvious from the implementation.
-
-Describe what the code does from the caller's perspective, not how it is
-implemented internally.
-
-When behavior is non-trivial, describe it explicitly instead of using
-generic phrases such as "Get value" or "Set property".
-
-Keep comments concise.
-
-Avoid redundant comments.
-
-Use natural technical English.
-
-Prefer:
-
-- Get...
-- Create...
-- Return...
-- Resolve...
-- Initialize...
-- Generate...
-
-Avoid:
-
-- Obtaining...
-- Making...
-- Setting...
-
-Boolean descriptions should usually begin with "Whether...".
-
----
-
-# Naming
-
-Names should describe purpose rather than implementation.
-
-Prefer clarity over brevity.
-
-Avoid unnecessary abbreviations unless they are well established inside
-the project (for example: A11N and L10N).
-
----
-
-# Dependencies
-
-Do not introduce external packages when the functionality can be
-implemented cleanly inside the library.
-
-The library should remain self-contained.
-
----
-
-# Coding style
-
-Prefer:
-
-- strict typing;
-- readonly properties;
-- small focused methods;
-- explicit control flow;
-- descriptive exception messages.
-
-Avoid:
-
-- unnecessary inheritance;
-- unnecessary interfaces;
-- unnecessary design patterns;
-- premature abstraction.
-
----
-
-# AI contribution guidelines
-
-When suggesting changes:
-
-- preserve the existing architecture;
-- preserve project terminology;
-- preserve the public API whenever possible;
-- improve readability without changing behavior;
-- prefer evolutionary improvements over rewrites.
-
-Do not automatically suggest:
-
-- Composer packages;
-- PSR migrations;
-- Symfony components;
-- Laravel conventions;
-- dependency injection containers;
-- service locators;
-- routers;
-- event buses;
-- unnecessary factories;
-- unnecessary interfaces.
-
-The goal is to improve Eleanor PHP Library, not to transform it into a
-different project.
+Improve Eleanor PHP Library without turning it into another project.

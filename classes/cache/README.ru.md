@@ -21,6 +21,8 @@ class Serialized implements \Eleanor\Interfaces\Cache
 
 ## Доступные движки
 
+`Eleanor\Classes\Cache` выбирает Memcached при наличии расширения и файла адаптера и успешной инициализации; иначе используется файловый движок.
+
 Сейчас каталог содержит:
 
 - `memcached.php` - адаптер для расширения `Memcached`;
@@ -46,7 +48,7 @@ function Delete(string$k):void;
 module_section_item
 ```
 
-Аргумент `$ttl` задает время жизни записи в секундах. Значение по умолчанию - `86400` секунд.
+Аргумент `$ttl` задает время жизни записи в секундах. Значение по умолчанию — `86400` секунд; `0` означает отсутствие ограничения по времени. Менеджер кэша воспринимает `null`, переданный в `Put()`, как запрос на удаление записи.
 
 ## Отсутствующие значения
 
@@ -60,30 +62,6 @@ module_section_item
 2. Объявите класс в пространстве имен `Eleanor\Classes\Cache`, например `Redis`.
 3. Реализуйте `Eleanor\Interfaces\Cache`.
 4. Верните имя класса в конце файла, если этого требует автозагрузчик.
+5. Обновите логику выбора движка в `../cache.php`, если новый адаптер должен автоматически выбираться менеджером кэша.
 
-Пример:
-
-```php
-<?php
-namespace Eleanor\Classes\Cache;
-
-class Redis implements \Eleanor\Interfaces\Cache
-{
-    function Put(string$k,mixed$v,int$ttl=86400):void
-    {
-        // Сохранить значение.
-    }
-
-    function Get(string$k):mixed
-    {
-        // Вернуть сохранённое значение или null при отсутствии.
-    }
-
-    function Delete(string$k):void
-    {
-        // Удалить значение.
-    }
-}
-
-return Redis::class;
-```
+См. раздел [Автозагрузка](../../README.ru.md#автозагрузка).

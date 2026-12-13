@@ -27,7 +27,7 @@ class Serialized implements \Eleanor\Interfaces\Cache
 
 		if($bytes===false)
 		{
-			new E('Unable to write to cache file',E::SYSTEM,file:$f,line:null)->Log();
+			new E('Unable to write to cache file',E::SYSTEM,file:$f,line:0)->Log();
 			return;
 		}
 
@@ -38,7 +38,7 @@ class Serialized implements \Eleanor\Interfaces\Cache
 
 		if($bytes!==\strlen($v) or !\touch($f,$ttl))
 		{
-			new E('Unable to finalize cache file',E::SYSTEM,file:$f,line:null)->Log();
+			new E('Unable to finalize cache file',E::SYSTEM,file:$f,line:0)->Log();
 			\unlink($f);
 		}
 	}
@@ -62,7 +62,7 @@ class Serialized implements \Eleanor\Interfaces\Cache
 		if($fh===false)
 		{
 			Fail:
-			new E('Unable to load cache file',E::SYSTEM,file:$f,line:null)->Log();
+			new E('Unable to load cache file',E::SYSTEM,file:$f,line:0)->Log();
 			return null;
 		}
 
@@ -72,7 +72,15 @@ class Serialized implements \Eleanor\Interfaces\Cache
 		if($s===false)
 			goto Fail;
 
-		return \str_ends_with($s,' ') ? \substr($s,0,-1) : \unserialize($s,['allowed_classes'=>false]);
+		if(\str_ends_with($s,' '))
+			return \substr($s,0,-1);
+
+		$v=\unserialize($s,['allowed_classes'=>false]);
+
+		if($v===false && $s!=='b:0;')
+			goto Fail;
+
+		return $v;
 	}
 
 	/** Remove value by cache key
@@ -82,7 +90,7 @@ class Serialized implements \Eleanor\Interfaces\Cache
 		$f=$this->path.$k.'.s';
 
 		if(\is_file($f) and !\unlink($f))
-			new E('Unable to delete cache file',E::SYSTEM,file:$f,line:null)->Log();
+			new E('Unable to delete cache file',E::SYSTEM,file:$f,line:0)->Log();
 	}
 }
 

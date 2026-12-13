@@ -116,7 +116,7 @@ LOG;
 
 			case self::PREPARED:
 				$data['q']=$this->query;
-				$data['p']=\print_r($this->params,true);
+				$data['p']=\rtrim(\print_r($this->params,true),"\n");
 				$log.=<<<LOG
 Query: {$data['q']}
 Params: {$data['p']}

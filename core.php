@@ -143,7 +143,8 @@ function BSOD(string$error,int|string$code,?string$file,?int$line,?string$hint=n
 	}
 
 	while(\ob_get_level())
-		\ob_end_clean();
+		if(!\ob_end_clean())
+			break;
 
 	if(Library::$cli)
 		\fwrite(\STDERR, $out);
@@ -283,10 +284,15 @@ class Assign extends Basic implements \ArrayAccess
 	/** Create the target object and replace the proxy reference with it */
 	function Create():void
 	{
-		$this->link=\call_user_func_array(
-			$this->Creator,
-			\is_array($this->args) ? $this->args : (array)\call_user_func($this->args)
-		);
+		if(!isset($this->Creator))
+			return;
+
+		$args=\is_array($this->args)
+			? $this->args
+			: (array)($this->args)();
+
+		$this->link=($this->Creator)(...$args);
+		unset($this->Creator);
 	}
 
 	/** Bind the variable to the lazy object creator */
@@ -363,7 +369,7 @@ abstract class Library extends Basic
 		/** @var ?callable Previous exception handler */
 		$old_exception_handler,
 
-		/** @var callable Selective handler for errors (file, code): should return true if the error should be handled */
+		/** @var callable Selective handler for errors (file): should return true if the error should be handled for the passed file */
 		$handle_errors,
 
 		/** @var callable Selective handler for exceptions (Throwable): should return true if the exception should be handled */
@@ -453,5 +459,5 @@ Library::$old_exception_handler=\set_exception_handler(function(\Throwable$E):vo
 		new E($m,$t,$E,file:$f,line:$l,input:['code'=>$c])->Log();
 	}
 
-	BSOD($m,$c,$f,$l,\property_exists($E,'hint') ? $E->hint : '',\property_exists($E,'input') ? $E->input : null);
+	BSOD($m,$c,$f,$l,$E->hint ?? '',\property_exists($E,'input') ? $E->input : null);
 });

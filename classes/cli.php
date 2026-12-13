@@ -39,8 +39,6 @@ class CLI extends \Eleanor\Abstracts\Append
 	 * @param string $style Styles or colors applied to text */
 	function __construct(string$text='',string$style='')
 	{
-		parent::__construct();
-
 		if($style)
 		{
 			$this->storage=$this($style,$text);

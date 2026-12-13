@@ -1,4 +1,4 @@
-﻿[Русская версия](README.ru.md)
+[Русская версия](README.ru.md)
 
 # Eleanor PHP Library
 
@@ -19,13 +19,19 @@ Just download the library, connect it, and write PHP.
 
 ### 1. No installation required
 
-The library works out of the box. You can simply copy the files into a project and start using them immediately.
+The library works out of the box. Copy the files into your project and include `core.php`:
+
+```php
+require __DIR__.'/library/core.php';
+```
 
 Composer installation is optional:
 
 ```bash
 composer require sunvas/eleanor-php-library
 ```
+
+Both direct inclusion and Composer autoloading load `core.php`, which registers the library autoloader and global error and exception handlers.
 
 ---
 
@@ -56,13 +62,13 @@ No deeply nested framework internals.
 The library already includes:
 
 - template engine;
-- cache machines;
-- MySQL driver;
+- cache engines;
+- MySQLi-based database helper;
 - localization subsystem;
 - TOTP generation and verification;
-- delayed object initialization;
+- lazy object initialization;
 - structured error logging;
-- coherent integration for third-party classes, interfaces, traits, and enums.
+- namespace-aware autoloading and symbol aliasing.
 
 ---
 
@@ -77,7 +83,7 @@ Objects may be initialized lazily. For example, a MySQL connection will not be e
 The logging subsystem automatically organizes log files:
 
 - similar errors are grouped together;
-- old logs are archived automatically.
+- oversized logs are compressed automatically when a supported compression extension is available.
 
 ---
 
@@ -99,6 +105,34 @@ No puzzles under the hood.
 
 ## Requirements
 
-- PHP 8.5 or higher
+- PHP 8.6 or higher;
+- `mysqli` for MySQL support;
+- `memcached` (optional) for network caching. A file-based cache is available without it.
 
 Code examples are available [here](https://github.com/Sunvas/eleanor-php-library-examples).
+
+## Autoloading
+
+The autoloader registered by `core.php` handles symbols under the `Eleanor` namespace. It supports classes, abstract classes, interfaces, enums and traits. Namespace levels map to subdirectories; file names must be lowercase. For example, `Eleanor\Classes\Test\SomeFeature` is resolved by checking these paths relative to the library root:
+
+```text
+classes/test/somefeature.php
+classes/test/some-feature.php
+```
+
+The lowercase form is checked first; the kebab-case form is derived from lowercase-to-uppercase transitions in the requested name.
+
+In the context of autoloading, a symbol refers to a class, interface, trait, or enumeration.
+
+The file may declare the requested symbol directly. If it declares or loads a different symbol instead, it must return that symbol's fully qualified name, allowing the autoloader to create an alias. The target symbol must already be loaded when the file returns.
+
+```php
+<?php
+namespace Vendor\Package;
+
+class SomeFeature {}
+
+return SomeFeature::class;
+```
+
+A `return` statement is optional when the requested symbol is already defined. A missing symbol in the handled namespace results in an exception rather than a silent lookup failure.

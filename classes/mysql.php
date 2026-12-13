@@ -167,68 +167,51 @@ class MySQL extends \Eleanor\Basic
 		return [$stmt->affected_rows,$stmt->close()][0];
 	}
 
-	/** Generate INSERT clause for prepared statements
-	 * @param array $d Must not be empty. Data in one of the formats:
-	 *  [ 'field1'=>'value1', 'field2'=>'value2' ] or
-	 *  [ 'field1'=>[ 'value11', 'value12' ], 'field2'=>[ 'value21', 'value22' ] ] or
-	 *  [ ['field1'=>'value11', 'field2'=>'value12'], ['field1'=>'value21', 'field2'=>'value22'] ]
-	 * @return array{string, list<mixed>} INSERT clause and parameters */
+	/** Generate the field list and VALUES clause for INSERT and REPLACE queries.
+	 * @param non-empty-array $d Data representing at least one row:
+	 *  ['name'=>'Alex','age'=>25] or
+	 *  ['name'=>['Alex','Ivan'],'age'=>[25,43]] or
+	 *  [['name'=>'Alex','age'=>25],['name'=>'Ivan','age'=>43]] or
+	 *  [['name'=>'Alex','age'=>25],['Ivan',43]]
+	 *
+	 * For row-oriented data, the first row defines field names and their order. Subsequent rows may use field names or
+	 * positional indexes. Named values take precedence even when explicitly set to null. Missing values and shorter
+	 * columns are padded with NULL. Closures are treated as trusted raw SQL expressions.
+	 * @return array{string, list<mixed>} SQL fragment and parameters in placeholder order */
 	static function Insert4(array$d):array
 	{
 		$params=[];
+		$map=self::PrepareValue(?,$params);
 
 		if(\array_is_list($d))
 		{
-			$fields=\array_first($d) |> \array_keys(...);
-			$values=[];
+			$fields=\array_keys(\array_first($d));
+			$rows=[];
 
 			foreach($d as $input)
 			{
 				$group=[];
 
 				foreach($fields as $index=>$field)
-				{
-					$v=$input[$field] ?? $input[$index] ?? null;
-					$bypass=\is_string($v) ? null : static::Bypass($v);
+					$group[]=$map(\array_key_exists($field,$input) ? $input[$field] : ($input[$index] ?? null));
 
-					if($bypass===null)
-					{
-						$params[]=$v;
-						$v='?';
-					}
-					else
-						$v=$bypass;
-
-					$group[]=$v;
-				}
-
-				$values[]='('.\join(',',$group).')';
+				$rows[]='('.\join(',',$group).')';
 			}
-
-			$fields='(`'.\join('`,`',$fields).'`)';
 		}
 		else
 		{
-			$fields='(`'.\join('`,`',\array_keys($d)).'`)';
-			$map=function($v)use(&$params){
-				$bypass=\is_string($v) ? null : static::Bypass($v);
+			$fields=\array_keys($d);
 
-				if($bypass!==null)
-					return $bypass;
+			$values=\array_values($d)
+					|> \array_map(fn($v)=>\is_array($v) ? $v : [$v],?);
 
-				$params[]=$v;
-				return '?';
-			};
-
-			# PHP 8.6: migrate to pipe operator
-			$wrap=fn($item)=>\is_array($item) ? $item : [$item];
-			$values=\array_values($d);
-			$values=\array_map($wrap,$values);
-			$values=\array_map(isset($values[1]) ? null : $wrap,...$values);
-			$values=\array_map(fn($item)=>'('.\join(',',\array_map($map,$item)).')',$values);
+			$rows=\array_map(
+				fn(...$row)=>'('.\join(',',\array_map($map,$row)).')',
+				...$values
+			);
 		}
 
-		return[$fields.' VALUES '.\join(',',$values),$params];
+		return['(`'.\join('`,`',$fields).'`) VALUES '.\join(',',$rows),$params];
 	}
 
 	/** Execute UPDATE query
@@ -249,19 +232,7 @@ class MySQL extends \Eleanor\Basic
 		$params2=[];
 
 		foreach($d as $k=>$v)
-		{
-			$bypass=\is_string($v) ? null : $this::Bypass($v);
-
-			if($bypass===null)
-			{
-				$params2[]=$v;
-				$v='?';
-			}
-			else
-				$v=$bypass;
-
-			$q.="`$k`=$v,";
-		}
+			$q.="`$k`=".self::PrepareValue($v,$params2).',';
 
 		$q=\rtrim($q,',').$this->Where($w);
 
@@ -284,11 +255,20 @@ class MySQL extends \Eleanor\Basic
 	 * @throws EM */
 	function Delete(string$t,string|array$w,array$params=[],bool$ignore=true):int
 	{
-		if(!$w and $params)
-			throw new EM('Prepared parameters without WHERE clause',EM::OTHER,...BugFileLine($this));
+		$w=$this->Where($w);
+
+		# Truncating the table
+		if($w==='')
+		{
+			if($params)
+				throw new EM('Prepared parameters without WHERE clause',EM::OTHER,...BugFileLine($this));
+
+			$this->Query("TRUNCATE TABLE `$t`",null);
+			return 0;
+		}
 
 		$ext=$ignore ? ' IGNORE' : '';
-		$q=$w ? "DELETE$ext FROM `$t`".$this->Where($w) : "TRUNCATE TABLE `$t`";
+		$q="DELETE$ext FROM `$t`".$w;
 
 		if($params)
 		{
@@ -313,8 +293,8 @@ class MySQL extends \Eleanor\Basic
 		if(!$a)
 			return $not ? ' IS NOT NULL' : ' IS NULL';
 
-		# PHP 8.6: migrate to pipe operator
-		$in=\join(',',\array_map($this->Escape(...),$a));
+		$in=\array_map($this->Escape(?),$a)
+			|> \join(',',?);
 
 		return($not ? ' NOT' : '')." IN ($in)";
 	}
@@ -333,7 +313,22 @@ class MySQL extends \Eleanor\Basic
 			$w=\join(' AND ',$w);
 		}
 
-		return $w ? ' WHERE '.$w : '';
+		return $w==='' ? '' : ' WHERE '.$w;
+	}
+
+	/** Return a raw SQL expression when possible. Otherwise, append the value
+	 * to the prepared statement parameters and return its placeholder.
+	 * @param mixed $v Value to prepare
+	 * @param array $params Parameters in placeholder order */
+	private static function PrepareValue(mixed$v,array&$params):mixed
+	{
+		$bypass=\is_string($v) ? null : static::Bypass($v);
+
+		if($bypass!==null)
+			return $bypass;
+
+		$params[]=$v;
+		return '?';
 	}
 
 	/** Bypass escaping for safe values
@@ -372,10 +367,7 @@ class MySQL extends \Eleanor\Basic
 			throw new EM(\is_object($p) ? 'Object of '.\get_class($p) : \gettype($p),EM::VALUE,query:$name);
 		}
 
-		if($p)
-			$p=$this->M->real_escape_string($p);
-
-		return $q ? "'$p'" : $p;
+		return $q ? $this->M->quote_string($p) : $this->M->real_escape_string($p);
 	}
 
 	/** Prepared statements shortcut

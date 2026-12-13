@@ -7,7 +7,7 @@ namespace Eleanor\Abstracts;
 abstract class Append extends \Eleanor\Basic implements \Stringable
 {
 	/** @var bool Whether this object is the primary builder instance. Each fluent chain operates on a cloned secondary instance. */
-	readonly bool $primary;
+	readonly bool $primary=true;
 
 	/** @var string Accumulator for generated method results */
 	protected string $storage='';
@@ -15,12 +15,6 @@ abstract class Append extends \Eleanor\Basic implements \Stringable
 	/** @var Append Provide clone of this object for secondary instances */
 	protected self $clone {
 		get=>clone$this;
-	}
-
-	/** Initialize the primary builder instance */
-	function __construct()
-	{
-		$this->primary=true;
 	}
 
 	function __clone()

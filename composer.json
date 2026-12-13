@@ -11,7 +11,7 @@
     "mysql",
     "php",
     "php-library",
-    "php85",
+    "php86",
     "self-contained",
     "template-engine",
     "toolbox"
@@ -26,7 +26,7 @@
     }
   ],
   "require": {
-    "php": ">=8.5"
+    "php": ">=8.6"
   },
   "suggest": {
     "ext-mysqli": "Required for MySQL support",

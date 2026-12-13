@@ -1,121 +1,24 @@
 [Русская версия](README.ru.md)
 
-# PHP Classes Directory
+# Classes
 
-This directory is intended for storing PHP classes used by the Eleanor PHP Library.
+General-purpose tools in the `Eleanor\Classes` namespace.
 
-## Autoloader behavior
+| Class | Purpose |
+| --- | --- |
+| `Cache` | Automatic cache engine selection and optional JSON backups |
+| `CLI` | Fluent ANSI terminal output |
+| `E` | General-purpose exceptions and logging |
+| `EM` | MySQL exceptions and query logging on failure |
+| `Files` | File locking, copying, deletion and in-place stream replacement |
+| `L10n` | Loading translation files and formatting localized dates |
+| `MySQL` | MySQLi-based database access and SQL helpers |
+| `Output` | HTTP response headers, ETags, CSP nonces and resource hints |
+| `Template` | Rendering templates from directories, arrays and objects |
+| `TOTP` | HMAC-SHA256 time-based one-time passwords and enrollment URIs |
+| `Uri` | Relative URIs, clean paths and query strings |
 
-The autoloader serves only the `Eleanor\Classes` namespace. When a class is requested, the autoloader converts the class name into a file name by transforming it to lowercase and additionally checking its kebab-case variant. For example, requesting:
+Subdirectories contain [cache engines](cache/README.md) and [language-specific localization helpers](l10n/README.md).
 
-```php
-Eleanor\Classes\TestClass
-```
 
-will cause the autoloader to sequentially check:
-
-```text
-testclass.php
-test-class.php
-```
-
-Subdirectories are supported. Each subdirectory represents an additional namespace level inside `Eleanor\Classes`. For example, requesting:
-
-```php
-Eleanor\Classes\Test\SomeFeature
-```
-
-will make the autoloader search for:
-
-```text
-./test/somefeature.php
-./test/some-feature.php
-```
-
----
-
-## Rules and requirements
-
-### 1. File naming
-
-The autoloader supports both naming styles:
-
-```text
-testclass.php
-test-class.php
-```
-
-File names are case-sensitive and must be written in lowercase.
-
-### 2. Namespace and class name independence
-
-The autoloader resolves classes exclusively by file name. The actual namespace and class name declared inside the file do not participate in file resolution and may therefore be arbitrary. This allows the directory to be used as an adapter layer for third-party libraries or external classes.
-
-### 3. Returning fully qualified class names (FQCN)
-
-If the class declared inside the file does not match the expected class name inside `Eleanor\Classes`, the file must return the fully qualified class name (FQCN):
-
-```php
-return \Vendor\Package\SomeClass::class;
-```
-
-Example:
-
-```php
-<?php
-namespace Vendor\Package;
-
-class SomeClass
-{
-    public function execute():void
-    {
-        // ...
-    }
-}
-
-return \Vendor\Package\SomeClass::class;
-```
-
-After loading the file, the autoloader will:
-
-- use the class directly if it already belongs to the `Eleanor\Classes` namespace;
-- otherwise automatically create an alias inside `Eleanor\Classes`.
-
-### 4. Automatic alias creation
-
-Classes are not required to belong to the `Eleanor\Classes` namespace. If a file returns an FQCN from another namespace, the autoloader automatically creates an alias inside `Eleanor\Classes`, providing access to the class through a unified autoloading mechanism. For example:
-
-```php
-Eleanor\Classes\Test\SomeFeature
-```
-
-may internally refer to:
-
-```php
-\External\Library\FeatureClass
-```
-
-### 5. Optional `return` statement
-
-If the class is already declared in the expected namespace and its name matches the file name, the file may omit the `return` statement. For example, the file:
-
-```text
-test/some-feature.php
-```
-
-may directly contain:
-
-```php
-<?php
-namespace Eleanor\Classes\Test;
-
-class SomeFeature
-{
-    public function execute():void
-    {
-        // ...
-    }
-}
-```
-
-In this case the autoloader will resolve the class automatically without requiring an explicit FQCN return value.
+See the [autoloading conventions](../README.md#autoloading) for file naming and symbol aliasing.

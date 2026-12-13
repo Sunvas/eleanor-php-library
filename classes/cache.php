@@ -71,7 +71,7 @@ class Cache extends \Eleanor\Basic
 					'code'=>\json_last_error(),
 				])->Log();
 			elseif(\file_put_contents($this->backup.$key.'.json',$json,\LOCK_EX)!==\strlen($json))
-				new E('Unable to store cache backup',E::SYSTEM,file:$this->backup.$key.'.json',line:null)->Log();
+				new E('Unable to store cache backup',E::SYSTEM,file:$this->backup.$key.'.json',line:0)->Log();
 		}
 	}
 
@@ -102,7 +102,7 @@ class Cache extends \Eleanor\Basic
 		if($fh===false)
 		{
 			Fail:
-			new E('Unable to load cache backup',E::SYSTEM,file:$f,line:null)->Log();
+			new E('Unable to load cache backup',E::SYSTEM,file:$f,line:0)->Log();
 			return null;
 		}
 
@@ -117,7 +117,7 @@ class Cache extends \Eleanor\Basic
 
 		if($code!==\JSON_ERROR_NONE)
 		{
-			new E('Invalid cache backup',E::SYSTEM,file:$f,line:null,input:['code'=>$code])->Log();
+			new E('Invalid cache backup',E::SYSTEM,file:$f,line:0,input:['code'=>$code])->Log();
 			return null;
 		}
 
@@ -142,7 +142,7 @@ class Cache extends \Eleanor\Basic
 		$f=$this->backup.$key.'.json';
 
 		if(\is_file($f) and !\unlink($f))
-			new E('Unable to delete cache backup',E::SYSTEM,file:$f,line:null)->Log();
+			new E('Unable to delete cache backup',E::SYSTEM,file:$f,line:0)->Log();
 	}
 
 	protected const string ALLOWED_CHARS='abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._-';

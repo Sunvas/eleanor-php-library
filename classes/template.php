@@ -130,8 +130,6 @@ class Template extends \Eleanor\Abstracts\Append implements \ArrayAccess
 	function __construct(array|string$queue=[],private array$default=[],private array$computed=[])
 	{
 		$this->queue=(array)$queue;
-
-		parent::__construct();
 	}
 
 	/** Template source
@@ -141,47 +139,57 @@ class Template extends \Eleanor\Abstracts\Append implements \ArrayAccess
 	 * @throws E */
 	function __invoke(string$n,...$a):string|self
 	{
-		while($this->queue)
+		$fresh=[];
+
+		try
 		{
-			$item=\array_pop($this->queue);
-
-			# Templates based on array
-			if(\is_array($item))
-				$this->loaded[]=[Template_Type::array,$item];
-
-			# Templates based on object
-			elseif(\is_object($item))
-				$this->loaded[]=[Template_Type::object,$item];
-
-			# Templates based on directory: there are files inside it
-			elseif(\is_dir($item))
+			while($this->queue)
 			{
-				$files=[];
+				$item=\array_pop($this->queue);
 
-				foreach(\scandir($item) ?: [] as $f)
-					if(\str_ends_with($f,static::EXT))
-						$files[]=\strrchr($f,'.',true);
+				# Templates based on array
+				if(\is_array($item))
+					$fresh[]=[Template_Type::array,$item];
 
-				if($files)
-					$this->loaded[]=[Template_Type::dir,[\rtrim($item,\DIRECTORY_SEPARATOR),$files]];
-			}
+				# Templates based on object
+				elseif(\is_object($item))
+					$fresh[]=[Template_Type::object,$item];
 
-			# Templates based on file: either object or array
-			elseif(\is_file($item))
-			{
-				\ob_start();
+				# Templates based on directory: there are files inside it
+				elseif(\is_dir($item))
+				{
+					$files=[];
 
-				try{
-					$content=AwareInclude($item);
-				}finally{
-					\ob_end_clean();
+					foreach(\scandir($item) ?: [] as $f)
+						if(\str_ends_with($f,static::EXT))
+							$files[]=\strrchr($f,'.',true);
+
+					if($files)
+						$fresh[]=[Template_Type::dir,[\rtrim($item,\DIRECTORY_SEPARATOR),$files]];
 				}
 
-				if(\is_array($content))
-					$this->loaded[]=[Template_Type::array,$content];
-				elseif(\is_object($content))
-					$this->loaded[]=[Template_Type::object,$content];
+				# Templates based on file: either object or array
+				elseif(\is_file($item))
+				{
+					\ob_start();
+
+					try{
+						$content=AwareInclude($item);
+					}finally{
+						\ob_end_clean();
+					}
+
+					if(\is_array($content))
+						$fresh[]=[Template_Type::array,$content];
+					elseif(\is_object($content))
+						$fresh[]=[Template_Type::object,$content];
+				}
 			}
+		}
+		finally
+		{
+			if($fresh)
+				\array_unshift($this->loaded,...$fresh);
 		}
 
 		$vars=$this->default;

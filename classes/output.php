@@ -4,8 +4,12 @@ namespace Eleanor\Classes;
 /** HTTP response output helper */
 class Output extends \Eleanor\Basic
 {
-	/** @var string Powered-by HTTP header. Feel free to modify it whatever you want! */
-	protected const string POWERED='X-Powered-CMS: Eleanor PHP Library https://eleanor-cms.com/library';
+	protected const string
+		/** @var string Powered-by HTTP header. Feel free to modify it whatever you want! */
+		POWERED='X-Powered-CMS: Eleanor PHP Library https://eleanor-cms.com/library',
+
+		/** @var string Default Content-Security-Policy header. The script-src directive must come last, as nonces are appended to it. */
+		CSP="Content-Security-Policy: base-uri 'self'; form-action 'self'; frame-ancestors 'self'; script-src 'unsafe-eval' 'strict-dynamic'";
 
 	/** Attempt to return 304 (Not Modified) or 412 (Precondition Failed) when the client's cache is up to date.
 	 * @param string $etag ETag for exact comparison
@@ -117,10 +121,10 @@ class Output extends \Eleanor\Basic
 		{
 			$nonces=\join("' 'nonce-",static::$nonces);
 
-			\header("Content-Security-Policy: frame-ancestors 'self'; script-src 'unsafe-eval' 'strict-dynamic' 'nonce-$nonces'");
+			\header(static::CSP." 'nonce-$nonces'");
 		}
 		elseif($is_html)
-			\header("Content-Security-Policy: frame-ancestors 'self'; script-src 'unsafe-eval' 'strict-dynamic'");
+			\header(static::CSP);
 
 		if($is_html and static::$links)
 			\header('Link: '.join(', ',static::$links));

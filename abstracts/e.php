@@ -145,7 +145,12 @@ abstract class E extends \Exception implements Loggable
 			$success=$bytes===\strlen($item);
 		}
 
-		if($success and \fflush($fh))
+		if($success)
+			$success=\fflush($fh);
+
+		$closed=\fclose($fh);
+
+		if($success and $closed)
 		{
 			$json[$id]=[$offset,$length,$data];
 			$json=\json_encode($json,\JSON_UNESCAPED_SLASHES | \JSON_UNESCAPED_UNICODE);
@@ -159,10 +164,9 @@ abstract class E extends \Exception implements Loggable
 		if(!$r and $is_json)
 			\unlink($path2json);
 
-		\fclose($fh);
-		\fclose($flh);
+		$closed=\fclose($flh);
 
-		return $r;
+		return $r && $closed;
 	}
 
 	/** Compress log file to reduce disk usage.

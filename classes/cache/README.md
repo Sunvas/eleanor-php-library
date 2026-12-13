@@ -19,6 +19,8 @@ class Serialized implements \Eleanor\Interfaces\Cache
 
 ## Available Engines
 
+`Eleanor\Classes\Cache` selects Memcached when the extension and adapter file are available and initialization succeeds; otherwise it uses the file-based engine.
+
 The directory currently contains:
 
 - `memcached.php` - adapter for the `Memcached` extension;
@@ -44,7 +46,7 @@ Cache keys are strings. It is recommended to compose keys from logical tags, for
 module_section_item
 ```
 
-The `$ttl` argument is the time-to-live in seconds. The default value is `86400` seconds.
+The `$ttl` argument is the time-to-live in seconds. The default value is `86400` seconds; `0` means no time-based expiration. The cache manager treats `null` passed to `Put()` as a request to delete the entry.
 
 ## Cache Misses
 
@@ -58,30 +60,6 @@ To add a new cache engine:
 2. Declare a class in the `Eleanor\Classes\Cache` namespace, for example `Redis`.
 3. Implement `Eleanor\Interfaces\Cache`.
 4. Return the class name at the end of the file if required by the autoloader.
+5. Update the engine selection logic in `../cache.php` if the new adapter should be selected automatically by the cache manager.
 
-Example:
-
-```php
-<?php
-namespace Eleanor\Classes\Cache;
-
-class Redis implements \Eleanor\Interfaces\Cache
-{
-    function Put(string$k,mixed$v,int$ttl=86400):void
-    {
-        // Store value.
-    }
-
-    function Get(string$k):mixed
-    {
-        // Return cached value, or null on miss.
-    }
-
-    function Delete(string$k):void
-    {
-        // Remove value.
-    }
-}
-
-return Redis::class;
-```
+See the [autoloading conventions](../../README.md#autoloading).
