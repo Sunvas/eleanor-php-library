@@ -134,7 +134,7 @@ class CLI extends \Eleanor\Abstracts\Append
 			'strikethrough'=>9,
 
 			'reset'=>0,
-			default=>throw new E('Unknown CLI style',E::PHP,...\Eleanor\BugFileLine($this),input:['name'=>$n])
+			default=>throw new E('Unknown CLI style',E::PHP,...\Eleanor\CallSite::Locate(),input:['name'=>$n])
 		};
 
 		$s=\join('',$a);

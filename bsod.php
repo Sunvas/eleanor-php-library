@@ -13,11 +13,11 @@ return[
 	 * @param mixed $input Data that led to the failure */
 	'cli'=>function($error,$code,$file,$line,$hint,$input)use($l10n){
 		$CLI=new Classes\CLI()
-			->RED($l10n['error_occurred'])->reset(\PHP_EOL,\PHP_EOL)
+			->RED($l10n['error_occurred'])->reset(' · ')->purple($code)->reset(\PHP_EOL,\PHP_EOL)
 			->YELLOW($error)->reset(\PHP_EOL,\PHP_EOL)
 			->concat($l10n['file'].': ')->cyan($file)->reset("[")->purple($line)->reset("]",\PHP_EOL);
 
-		if($input)
+		if($input!==null && $input!==false)
 			$CLI->concat($l10n['input'].': ')->bold(\print_r($input,true))->reset(\PHP_EOL);
 
 		if($hint)
@@ -43,12 +43,12 @@ return[
 		if($hint)
 			$hint=$l10n['hint'].': '.$hint;
 
-		if($input)
+		if($input!==null)
 			$input=\str_repeat(PHP_EOL,2)
 				.$l10n['input'].': '.\print_r($input,true);
 
 		return<<<TEXT
-{$l10n['error_occurred']}
+{$l10n['error_occurred']} · $code
 =======
 $error$file
 =======
@@ -86,7 +86,7 @@ HTML;
 
 		if($file)
 		{
-			$file=\htmlspecialchars($file,$ent,CHARSET,false);
+			$file=\htmlspecialchars($file,$ent,CHARSET);
 			$file=<<<HTML
 <code><span style="color:darkblue" title="{$l10n['file']}">$file</span>$line</code>
 HTML;
@@ -94,27 +94,26 @@ HTML;
 
 		if($hint)
 		{
-			$hint=\htmlspecialchars($hint,$ent,CHARSET,false);
+			$hint=\htmlspecialchars($hint,$ent,CHARSET);
 			$hint="<i title='{$l10n['hint']}'>$hint</i>";
 		}
 
 		if($input!==null)
 		{
 			$input=\print_r($input,true);
-			$input=\htmlspecialchars($input,$ent,CHARSET,false);
+			$input=\htmlspecialchars($input,$ent,CHARSET);
 			$input=<<<HTML
 <pre title="{$l10n['input']}"><code>$input</code></pre>
 HTML;
 		}
 
 		if($error)
-			$error=\htmlspecialchars($error,$ent,CHARSET,false);
+			$error=\htmlspecialchars($error,$ent,CHARSET);
 
 		if(\is_string($code))
-			$code=\htmlspecialchars($code,$ent,CHARSET,false);
+			$code=\htmlspecialchars($code,$ent,CHARSET);
 
 		$charset=CHARSET;
-		$base=SITEDIR;
 		$year=\idate('Y');
 		$lang=Classes\L10n::$code;
 
@@ -125,7 +124,6 @@ HTML;
 <meta charset="$charset">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="none">
-<base href="$base">
 <title>{$l10n['error_occurred']} · $code</title>
 <style>
 body{color:black;background-color:whitesmoke;font-family:sans-serif;margin:0;padding:.5rem;}

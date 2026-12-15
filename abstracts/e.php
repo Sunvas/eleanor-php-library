@@ -39,7 +39,8 @@ abstract class E extends \Exception implements Loggable
 	{
 		$dir=\dirname($path);
 
-		if(!\is_dir($dir) and !\mkdir($dir,0755,true))
+		# Recheck directory existence in case another process created it concurrently.
+		if(!\is_dir($dir) and !@\mkdir($dir,0755,true) and !\is_dir($dir))
 			return !\trigger_error("Directory $dir is write-protected!",\E_USER_WARNING);
 
 		$path2log=$path.'.log';
@@ -77,14 +78,13 @@ abstract class E extends \Exception implements Loggable
 			}
 		}
 
-		$json=$is_json ? \file_get_contents($path2json) : '';
-		$corrupted=$json===false;
-		$json=$json ? (array)\json_decode($json,true) : [];
+		$json=$is_json ? \json_decode((string)\file_get_contents($path2json),true) : [];
 
-		if($corrupted or $is_json and \json_last_error()!==\JSON_ERROR_NONE)
+		if(!\is_array($json))
 		{
 			$salt=\bin2hex(\random_bytes(3));
 			\rename($path2json,$path.".$salt.corrupt");
+			$json=[];
 		}
 
 		$exists=isset($json[$id][0],$json[$id][1],$json[$id][2])
@@ -129,7 +129,7 @@ abstract class E extends \Exception implements Loggable
 
 				# Moving offsets of all entries after the affected one
 				foreach($json as &$v)
-					if(isset($v[0]) and $v[0]>$offset)
+					if(\is_int($v[0] ?? null) and $v[0]>$offset)
 						$v[0]+=$diff;
 
 				unset($v);

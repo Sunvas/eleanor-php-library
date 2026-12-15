@@ -1,9 +1,10 @@
 <?php # Eleanor PHP Library © 2025 · https://eleanor-cms.com/library
 namespace Eleanor\Classes;
 
-use function Eleanor\BugFileLine;
+use Eleanor\CallSite;
 
 /** Database helper based on MySQLi driver */
+#[CallSite]
 class MySQL extends \Eleanor\Basic
 {
 	/** @var \MySQLi MySQLi driver instance */
@@ -34,13 +35,13 @@ class MySQL extends \Eleanor\Basic
 		try{
 			$M->real_connect($host,$user,$pass,$db,$port,$socket);
 		}catch(\mysqli_sql_exception$E){
-			throw new EM($E->getMessage(),EM::CONNECT,$E,...BugFileLine(),errno:$E->getCode(),params:\compact('host','user','db','port','socket'));
+			throw new EM($E->getMessage(),EM::CONNECT,$E,...CallSite::Locate(),errno:$E->getCode(),params:\compact('host','user','db','port','socket'));
 		}
 
 		try{
 			$M->set_charset($charset);
 		}catch(\mysqli_sql_exception$E){
-			throw new EM($E->getMessage(),EM::OTHER,$E,...BugFileLine(),errno:$E->getCode(),query:$charset);
+			throw new EM($E->getMessage(),EM::OTHER,$E,...CallSite::Locate(),errno:$E->getCode(),query:$charset);
 		}
 
 		$this->M=$M;
@@ -96,11 +97,11 @@ class MySQL extends \Eleanor\Basic
 		try{
 			$R=$mode===null ? $this->M->real_query($q) : $this->M->query($q,$mode);
 		}catch(\mysqli_sql_exception$E){
-			throw new EM($E->getMessage(),EM::QUERY,$E,...BugFileLine($this),errno:$E->getCode(),query:$q);
+			throw new EM($E->getMessage(),EM::QUERY,$E,...CallSite::Locate(),errno:$E->getCode(),query:$q);
 		}
 
 		if($R===false)
-			throw new EM($q ? $this->M->error : 'Empty query',EM::QUERY,...BugFileLine($this),errno:$this->M->errno,query:$q);
+			throw new EM($q ? $this->M->error : 'Empty query',EM::QUERY,...CallSite::Locate(),errno:$this->M->errno,query:$q);
 
 		return $R;
 	}
@@ -261,7 +262,7 @@ class MySQL extends \Eleanor\Basic
 		if($w==='')
 		{
 			if($params)
-				throw new EM('Prepared parameters without WHERE clause',EM::OTHER,...BugFileLine($this));
+				throw new EM('Prepared parameters without WHERE clause',EM::OTHER,...CallSite::Locate());
 
 			$this->Query("TRUNCATE TABLE `$t`",null);
 			return 0;
@@ -379,7 +380,7 @@ class MySQL extends \Eleanor\Basic
 	function Execute(string$q,array$params,bool$result=true):\MySQLi_result|\MySQLi_stmt
 	{
 		if(!$params)
-			throw new EM('No data supplied for parameters of prepared statement',EM::PREPARED,...BugFileLine($this),query:$q,params:$params);
+			throw new EM('No data supplied for parameters of prepared statement',EM::PREPARED,...CallSite::Locate(),query:$q,params:$params);
 
 		$stmt=null;
 		$close=true;
@@ -393,13 +394,13 @@ class MySQL extends \Eleanor\Basic
 				return $result ? $stmt->get_result() : $stmt;
 			}
 
-			throw new EM($stmt ? $stmt->error : $this->M->error,EM::PREPARED,...BugFileLine($this),
+			throw new EM($stmt ? $stmt->error : $this->M->error,EM::PREPARED,...CallSite::Locate(),
 				errno:$stmt ? $stmt->errno : $this->M->errno,
 				query:$q,
 				params:$params
 			);
 		}catch(\mysqli_sql_exception$E){
-			throw new EM($E->getMessage(),EM::PREPARED,$E,...BugFileLine($this),errno:$E->getCode(),query:$q,params:$params);
+			throw new EM($E->getMessage(),EM::PREPARED,$E,...CallSite::Locate(),errno:$E->getCode(),query:$q,params:$params);
 		}finally{
 			if($stmt and $close)
 				$stmt->close();
@@ -429,7 +430,7 @@ class MySQL extends \Eleanor\Basic
 				$types.='i';
 			}
 			else
-				throw new EM(\is_object($p) ? 'Object of '.\get_class($p) : \gettype($p),EM::VALUE,...BugFileLine(static::class),query:$name);
+				throw new EM(\is_object($p) ? 'Object of '.\get_class($p) : \gettype($p),EM::VALUE,...CallSite::Locate(),query:$name);
 
 		# Case when all parameters are strings
 		if(!\trim($types,'s'))

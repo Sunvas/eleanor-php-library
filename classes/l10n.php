@@ -1,8 +1,8 @@
 <?php # Eleanor PHP Library © 2025 · https://eleanor-cms.com/library
 namespace Eleanor\Classes;
 
+use Eleanor\CallSite;
 use Eleanor\Enums\DateFormat;
-use function Eleanor\BugFileLine;
 
 /** Localization loader and accessor */
 class L10n extends \Eleanor\Basic implements \ArrayAccess, \Eleanor\Interfaces\L10n
@@ -29,14 +29,14 @@ class L10n extends \Eleanor\Basic implements \ArrayAccess, \Eleanor\Interfaces\L
 
 		if(!\is_file($file))
 			throw new E('Missing file '.$file,
-				E::PHP,...BugFileLine()
+				E::PHP,...CallSite::Locate()
 			);
 
 		$data=\Eleanor\AwareInclude($file);
 
 		if(!\is_array($data))
 			throw new E('Wrong file format '.$file,
-				E::PHP,...BugFileLine()
+				E::PHP,...CallSite::Locate()
 			);
 
 		$this->data=$data;
@@ -81,7 +81,7 @@ class L10n extends \Eleanor\Basic implements \ArrayAccess, \Eleanor\Interfaces\L
 	{
 		return $this->data[$offset] ?? throw new E(
 			"Unable to get translation key '$offset'",
-			E::PHP,...BugFileLine()
+			E::PHP,...CallSite::Locate()
 		);
 	}
 }

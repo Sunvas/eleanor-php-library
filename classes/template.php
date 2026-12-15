@@ -1,7 +1,7 @@
 <?php # Eleanor PHP Library © 2025 · https://eleanor-cms.com/library
 namespace Eleanor\Classes;
 
-use function Eleanor\{BugFileLine, AwareInclude};
+use function Eleanor\AwareInclude;
 
 /** Template loader */
 enum Template_Type
@@ -224,7 +224,7 @@ class Template extends \Eleanor\Abstracts\Append implements \ArrayAccess
 				return parent::__invoke($result);
 		}
 
-		throw new E("Template '$n' not found",E::PHP,...BugFileLine($this));
+		throw new E("Template '$n' not found",E::PHP,...\Eleanor\CallSite::Locate());
 	}
 
 	/** Set a default variable or append the template source to the queue

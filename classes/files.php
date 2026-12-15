@@ -1,8 +1,6 @@
 <?php # Eleanor PHP Library © 2025 · https://eleanor-cms.com/library
 namespace Eleanor\Classes;
 
-use function Eleanor\BugFileLine;
-
 /** Collection of functions for working with files */
 class Files extends \Eleanor\Basic
 {
@@ -105,7 +103,7 @@ class Files extends \Eleanor\Basic
 		$real=\realpath($path);
 
 		if($real!==$path)
-			return $real===false ?: throw new E('Non-canonical path is not allowed',E::PHP,...BugFileLine());
+			return $real===false ?: throw new E('Non-canonical path is not allowed',E::PHP,...\Eleanor\CallSite::Locate());
 
 		if(\is_dir($path))
 		{

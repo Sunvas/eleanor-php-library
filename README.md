@@ -2,114 +2,45 @@
 
 # Eleanor PHP Library
 
-Modern PHP frameworks have gradually evolved into enormous ecosystems requiring installation procedures, server reconfiguration, routing layers, build pipelines, dependency graphs, and entire operational environments. For many projects this approach is unnecessarily heavyweight.
-
-Eleanor PHP Library follows a different philosophy. The library is designed for developers who want lightweight, practical, transparent, framework-independent PHP code without hidden runtime magic or excessive abstraction layers.
-
-No installation rituals.  
-No mandatory router architecture.  
-No framework-controlled application lifecycle.  
-No dependency on complex server configuration.
+Eleanor PHP Library is a lightweight, framework-independent PHP toolbox for readable and predictable applications. It provides practical tools without imposing an application architecture or requiring an entire framework ecosystem.
 
 Just download the library, connect it, and write PHP.
 
----
-
 ## Design principles
 
-### 1. No installation required
+- **No mandatory installation.** Direct inclusion is sufficient; Composer is optional.
+- **Shared hosting friendly.** No mandatory rewrite rules, CLI bootstrap scripts, daemon processes, containers or privileged server access.
+- **Lightweight architecture.** No hidden dependency injection containers, framework-controlled application lifecycle or unnecessary abstraction layers.
 
-The library works out of the box. Copy the files into your project and include `core.php`:
+The library assists development rather than dictating how applications must be structured. No puzzles under the hood.
+
+## Getting started
+
+### Requirements
+
+- PHP 8.6 or higher;
+- `mysqli` for MySQL support;
+- `memcached` for the optional Memcached engine. A file-based cache is available without it.
+
+### Loading the library
+
+Copy the library into your project and include `core.php`:
 
 ```php
 require __DIR__.'/library/core.php';
 ```
 
-Composer installation is optional:
+Alternatively, use Composer:
 
 ```bash
 composer require sunvas/eleanor-php-library
 ```
 
-Both direct inclusion and Composer autoloading load `core.php`, which registers the library autoloader and global error and exception handlers.
+Both approaches load `core.php`, which registers the library autoloader and global error and exception handlers.
 
----
+## Library components
 
-### 2. Shared hosting friendly
-
-The library is intentionally designed to work in traditional hosting environments without requiring:
-
-- rewrite engine configuration;
-- CLI bootstrap scripts;
-- daemon processes;
-- containers;
-- privileged server access.
-
----
-
-### 3. Lightweight architecture
-
-The goal of the library is not to replace PHP with another abstraction language. Eleanor PHP Library assists development while keeping the resulting code readable and predictable.
-
-No hidden dependency injection containers.  
-No opaque lifecycle management.  
-No deeply nested framework internals.
-
----
-
-### 4. Built-in core features
-
-The library already includes:
-
-- template engine;
-- cache engines;
-- MySQLi-based database helper;
-- localization subsystem;
-- TOTP generation and verification;
-- lazy object initialization;
-- structured error logging;
-- namespace-aware autoloading and symbol aliasing.
-
----
-
-### 5. Delayed object creation
-
-Objects may be initialized lazily. For example, a MySQL connection will not be established until it is actually required.
-
----
-
-### 6. Structured error logging
-
-The logging subsystem automatically organizes log files:
-
-- similar errors are grouped together;
-- oversized logs are compressed automatically when a supported compression extension is available.
-
----
-
-## Philosophy
-
-Eleanor PHP Library does not attempt to dictate how applications must be structured.
-
-It is a toolbox rather than a framework.
-
-The main objective is simple:
-
-- keep PHP lightweight;
-- keep architecture understandable;
-- keep the source code readable.
-
-No puzzles under the hood.
-
----
-
-## Requirements
-
-- PHP 8.6 or higher;
-- `mysqli` for MySQL support;
-- `memcached` (optional) for network caching. A file-based cache is available without it.
-
-Code examples are available [here](https://github.com/Sunvas/eleanor-php-library-examples).
+The library provides a template engine, cache engines, MySQLi-based database access, localization, TOTP, HTTP response helpers, URI handling, file operations and terminal output.
 
 ## Autoloading
 
@@ -136,3 +67,65 @@ return SomeFeature::class;
 ```
 
 A `return` statement is optional when the requested symbol is already defined. A missing symbol in the handled namespace results in an exception rather than a silent lookup failure.
+
+## Delayed object creation
+
+`Eleanor\Assign` delays both class autoloading and object creation until the target is actually used. For example, the MySQL helper need not be loaded and a database connection need not be established if the application never uses it. Unlike PHP's native lazy objects, `Assign` does not require the target class to be loaded in advance.
+
+```php
+use Eleanor\Assign;
+
+Assign::Bind($Service,fn()=>new Service());
+$Service->Run();
+```
+
+After initialization, the bound variable contains the actual object rather than the proxy. Property reads, writes, `isset()` and `unset()`, method calls, object invocation and `ArrayAccess` operations are forwarded to the target.
+
+The proxy's own accessible members take precedence over members of the same name on the target. Reference access to properties falls back to value access on `Error`; a failing getter may therefore be evaluated twice.
+
+## Structured error logging
+
+The global handlers process selected PHP errors and uncaught exceptions. The built-in BSOD handler renders diagnostic output in HTML, JSON, plain text or CLI format. The logging subsystem automatically groups similar errors and compresses oversized logs when a supported compression extension is available.
+
+`Eleanor\Library` provides runtime settings, including the log directory and filters for selecting errors and exceptions. By default, logs are stored in `logs/` under the document root (or the working directory when the document root is unavailable). Web access to this directory should be restricted.
+
+### Diagnostic call sites (`CallSite`)
+
+`Eleanor\CallSite` locates the external call site rather than an internal line where an error is detected. Mark classes, methods or named functions with `#[CallSite]` to skip call sites inside them. The search starts at the call site of the function or method that invokes `Locate()`.
+
+```php
+use Eleanor\CallSite;
+
+function Read():array
+{
+	return CallSite::Locate();
+}
+
+#[CallSite]
+function Load():array
+{
+	return Read();
+}
+
+$site=Load(); # Coordinates of this call
+```
+
+`Locate()` returns an array with `file` and `line` keys, suitable for unpacking into an exception constructor that accepts those named arguments, or an empty array if no coordinates are available.
+
+- The attribute of the method reported by the stack frame takes precedence over class attributes.
+- Class attributes apply to descendants; the nearest class with the attribute takes precedence.
+- `#[CallSite(skip:false)]` marks a method, class or function as non-transparent, overriding inherited class settings where applicable.
+- `CallSite::Locate(skip:false)` ignores attributes and returns the nearest available caller coordinates.
+
+For static calls, class lookup starts at the class reported by the stack frame. PHP does not expose the late-static-bound class in every such frame. Attributes on closures are not inspected.
+
+## Documentation
+
+- [Classes](classes/README.md) — general-purpose tools.
+- [Abstract classes](abstracts/README.md) — shared implementations.
+- [Interfaces](interfaces/README.md) — component contracts.
+- [Enumerations](enums/README.md) — predefined values.
+- [Traits](traits/README.md) — reusable behavior.
+- [Localization files](l10n/README.md) — translation definitions and conventions.
+
+Practical usage examples are available in the [examples repository](https://github.com/Sunvas/eleanor-php-library-examples).

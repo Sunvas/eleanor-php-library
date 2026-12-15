@@ -4,6 +4,7 @@ namespace Eleanor\Classes;
 use const Eleanor\DOMAIN;
 
 /** Cache manager with automatic engine selection */
+#[\Eleanor\CallSite]
 class Cache extends \Eleanor\Basic
 {
 	/** @var string Path to the directory where backup values are stored, with trailing slash */
@@ -153,7 +154,7 @@ class Cache extends \Eleanor\Basic
 	protected static function Sanitize(string$key):void
 	{
 		if($key==='' or \strspn($key,static::ALLOWED_CHARS)!==\strlen($key))
-			throw new E('Invalid cache key',E::PHP,...\Eleanor\BugFileLine(static::class),input:['key'=>$key]);
+			throw new E('Invalid cache key',E::PHP,...\Eleanor\CallSite::Locate(),input:['key'=>$key]);
 	}
 }
 

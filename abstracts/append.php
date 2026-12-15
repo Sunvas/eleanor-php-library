@@ -4,6 +4,7 @@ namespace Eleanor\Abstracts;
 /** Fluent string builder based on sequential method calls.
  * Each dynamic method call appends its generated string to an internal accumulator. Casting the object to string
  * returns the accumulated result and clears it. */
+#[\Eleanor\CallSite]
 abstract class Append extends \Eleanor\Basic implements \Stringable
 {
 	/** @var bool Whether this object is the primary builder instance. Each fluent chain operates on a cloned secondary instance. */

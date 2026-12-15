@@ -19,71 +19,6 @@ const CHARSET = 'UTF-8';
 /** @var int Internal base timestamp used for compact relative time storage */
 \defined('Eleanor\BASE_TIME')||\define('Eleanor\BASE_TIME',\gmmktime(0,0,0,1,1,2025));
 
-/** Get the file path and line number where the error occurred.
- * @param null|string|object $filter Stack trace filter:
- *     - null: use previous stack frame
- *     - object: use last mention of object class
- *     - string: use first frame outside specified class
- * @return array ['file' => string, 'line' => int] */
-function BugFileLine(null|string|object$filter=null):array
-{
-	$iso=\is_object($filter);
-	$db=\debug_backtrace($iso ? DEBUG_BACKTRACE_PROVIDE_OBJECT|DEBUG_BACKTRACE_IGNORE_ARGS : DEBUG_BACKTRACE_IGNORE_ARGS);
-
-	# Bug in previous step
-	if($filter===null)
-		return[
-			'file'=>$db[1]['file'] ?? '',
-			'line'=>$db[1]['line'] ?? 0,
-		];
-
-	# Last mention of the object (or its clone)
-	if($iso)
-	{
-		$found=[];
-
-		foreach(\array_slice($db,1) as $item)
-		{
-			if(isset($item['object']))
-			{
-				# Extracting classname from protected link property of Assign class
-				if($item['object']::class===Assign::class)
-				{
-					$F=(function(){ return $this->link; })
-						->bindTo($item['object'],$item['object']);
-					$cmp=($F())::class;
-				}
-				else
-					$cmp=$item['object']::class;
-
-				if($cmp===$filter::class)
-				{
-					$found=[
-						'file'=>$item['file'],
-						'line'=>$item['line'],
-					];
-					continue;
-				}
-			}
-
-			if($found)
-				break;
-		}
-
-		return $found;
-	}
-
-	# The first non-mention
-	foreach(\array_slice($db,1) as $item)
-		if(($item['class'] ?? '')!=$filter and ($item['function'] ?? '')!=$filter)
-			return[
-				'file'=>$item['file'],
-				'line'=>$item['line'],
-			];
-
-	return[];
-}
-
 /** Safely include the PHP file with custom scope variables.
  * Output buffering is automatically handled and exceptions are rethrown after cleanup.
  * @param string $file Absolute file path
@@ -95,22 +30,31 @@ function AwareInclude(string$file,array$vars=[]):mixed
 	if(!\is_file($file))
 		throw new E('Missing file '.(\str_starts_with($file,SITEDIR) ? \substr($file,\strlen(SITEDIR)) : $file),E::SYSTEM);
 
-	# Storing include path in the unnamed variable so extract(EXTR_OVERWRITE) cannot replace it with a user-supplied variable.
-	${''}=$file;
-
-	if($vars)
-		\extract($vars,EXTR_PREFIX_INVALID|EXTR_OVERWRITE|EXTR_REFS,'var');
-
+	$level=\ob_get_level();
 	\ob_start();
 
 	try
 	{
-		$r=include ${''};
-		\ob_end_flush();
+		$r=(function()use($file,$vars){
+			# Storing include path in the unnamed variable so extract(EXTR_OVERWRITE) cannot replace it with a user-supplied variable.
+			${''}=$file;
+
+			if($vars)
+				\extract($vars,EXTR_PREFIX_INVALID|EXTR_OVERWRITE|EXTR_REFS,'var');
+
+			return include ${''};
+		})();
+
+		while(\ob_get_level()>$level)
+			if(!\ob_end_flush())
+				break;
 	}
 	catch(\Throwable$E)
 	{
-		\ob_end_clean();
+		while(\ob_get_level()>$level)
+			if(!\ob_end_clean())
+				break;
+
 		throw$E;
 	}
 
@@ -191,7 +135,8 @@ function Autoloader(string$c,string$dir=__DIR__,string$ns=__NAMESPACE__):void
 	{
 		$r=(fn()=>require$path)();
 
-		if(\class_exists($c,false) or \interface_exists($c,false) or \enum_exists($c,false) or \trait_exists($c,false))
+		# enum_exists() is intentionally omitted because class_exists() also recognizes enums.
+		if(\class_exists($c,false) or \interface_exists($c,false) or \trait_exists($c,false))
 			return;
 
 		# Trying to make the symbol available from namespace
@@ -199,23 +144,70 @@ function Autoloader(string$c,string$dir=__DIR__,string$ns=__NAMESPACE__):void
 			return;
 	}
 
-	if(!$exists or !\class_exists($c,false) and !\interface_exists($c,false) and !\enum_exists($c,false) and !\trait_exists($c,false))
-	{
-		$what=match(\strstr(\ltrim($lc,'/'), '/', true)){
-			'enums'=>'Enum',
-			'traits'=>'Trait',
-			'interfaces'=>'Interface',
-			'abstracts'=>'Abstract class',
-			default=>'Class'
-		};
+	$what=match(\strstr(\ltrim($lc,'/'), '/', true)){
+		'enums'=>'Enum',
+		'traits'=>'Trait',
+		'interfaces'=>'Interface',
+		'abstracts'=>'Abstract class',
+		default=>'Class'
+	};
 
-		if(\class_exists('\Eleanor\Classes\E',false) or include(__DIR__.'/classes/e.php'))
-			throw new E($what.' not found: '.$c,E::PHP,...BugFileLine(__NAMESPACE__.'\Autoloader'));
-	}
+	if(\class_exists('\Eleanor\Classes\E',false) or include(__DIR__.'/classes/e.php'))
+		throw new E($what.' not found: '.$c,E::PHP,...CallSite::Locate());
 }
 
 # Autoloader loads only files from Eleanor PHP Library
 \spl_autoload_register(Autoloader(...));
+
+/** Define diagnostic call boundaries. */
+#[\Attribute(\Attribute::TARGET_CLASS|\Attribute::TARGET_METHOD|\Attribute::TARGET_FUNCTION)]
+final readonly class CallSite
+{
+	function __construct(public bool $skip=true){}
+
+	/** Locate the call site, respecting diagnostic boundaries.
+	 * @param bool $skip Whether to skip components marked with this attribute
+	 * @return array File and line, or an empty array if unavailable */
+	static function Locate(bool$skip=true):array
+	{
+		$db=\debug_backtrace(\DEBUG_BACKTRACE_PROVIDE_OBJECT|\DEBUG_BACKTRACE_IGNORE_ARGS);
+
+		for($i=1;isset($db[$i]);$i++)
+		{
+			$v=$db[$i];
+
+			if(!isset($v['file'],$v['line']))
+				continue;
+
+			if($skip && self::IsSkipped($db[$i+1] ?? []))
+				continue;
+
+			return ['file'=>$v['file'],'line'=>$v['line']];
+		}
+
+		return [];
+	}
+
+	/** Determine whether a stack frame is transparent to call site lookup. */
+	private static function IsSkipped(array$v):bool
+	{
+		if(isset($v['class']))
+		{
+			if(\method_exists($v['class'],$v['function'])
+				&& $a=new \ReflectionMethod($v['class'],$v['function'])->getAttributes(self::class))
+				return $a[0]->newInstance()->skip;
+
+			for($R=new \ReflectionClass($v['object'] ?? $v['class']);$R;$R=$R->getParentClass())
+				if($a=$R->getAttributes(self::class))
+					return $a[0]->newInstance()->skip;
+		}
+		elseif(isset($v['function']) && \function_exists($v['function'])
+			&& $a=new \ReflectionFunction($v['function'])->getAttributes(self::class))
+			return $a[0]->newInstance()->skip;
+
+		return false;
+	}
+}
 
 /** Base class recommended for inheritance by all framework classes.
  * Provides common debugging and error-handling hooks that simplify bug detection and diagnostics. */
@@ -227,11 +219,12 @@ abstract class Basic
 	 * @param string $n Undefined method name
 	 * @param array $a Method arguments
 	 * @throws \BadMethodCallException */
+	#[CallSite]
 	static function __callStatic(string$n,array$a)
 	{
 		throw new class(
 			'Called undefined method '.static::class.' :: '.$n,
-			1,...BugFileLine(static::class)
+			1,...CallSite::Locate()
 		) extends \BadMethodCallException{ use FL4E; };
 	}
 
@@ -241,15 +234,16 @@ abstract class Basic
 	 * @param string $n Undefined method name
 	 * @param array $a Method arguments
 	 * @return mixed
-	 * @throws \BadMethodCallException */
+	 * @throws \Throwable */
+	#[CallSite]
 	function __call(string$n,array$a):mixed
 	{
-		if(\property_exists($this,$n) and \is_object($this->$n) and \is_callable($this->$n))
-			return \call_user_func_array($this->$n,$a);
+		if(\property_exists($this,$n) and \is_object($O=$this->$n) and \is_callable($O))
+			return $O(...$a);
 
 		throw new class(
 			'Called undefined method '.$this::class.' -› '.$n,
-			0,...BugFileLine($this)
+			0,...CallSite::Locate()
 		) extends \BadMethodCallException{ use FL4E; };
 	}
 
@@ -259,15 +253,17 @@ abstract class Basic
 	 * @param string $n Requested property name
 	 * @return mixed
 	 * @throws E */
+	#[CallSite]
 	function __get(string$n):mixed
 	{
-		throw new E('Reading unknown property '.$this::class.' -› '.$n,E::PHP,...BugFileLine($this));
+		throw new E('Reading unknown property '.$this::class.' -› '.$n,E::PHP,...CallSite::Locate());
 	}
 }
 
 /** Assign on demand: lazy object proxy with reference replacement.
  * Delays object creation until first usage. Once created, the proxy replaces itself in the original referenced variable
  * with the real object instance. Useful for expensive services that may not be needed during every request. */
+#[CallSite]
 class Assign extends Basic implements \ArrayAccess
 {
 	/** @var array|\Closure Arguments passed to the creator closure */
@@ -309,6 +305,8 @@ class Assign extends Basic implements \ArrayAccess
 	{
 		$this->Create();
 
+		# Prefer reference access for transparent proxying. Fall back to value access when reference acquisition fails.
+		# This may cause a failing getter to be evaluated twice.
 		try{
 			$link=&$this->link->$n;
 		}catch(\Error){
@@ -318,6 +316,24 @@ class Assign extends Basic implements \ArrayAccess
 		return $link;
 	}
 
+	function __set(string$n,mixed$v):void
+	{
+		$this->Create();
+		$this->link->$n=$v;
+	}
+
+	function __isset(string$n):bool
+	{
+		$this->Create();
+		return isset($this->link->$n);
+	}
+
+	function __unset(string$n):void
+	{
+		$this->Create();
+		unset($this->link->$n);
+	}
+
 	/** Create the target object and call its method.
 	 * @param string $n Method name
 	 * @param array $a Method arguments
@@ -325,7 +341,7 @@ class Assign extends Basic implements \ArrayAccess
 	function __call(string$n,array$a):mixed
 	{
 		$this->Create();
-		return \call_user_func_array([$this->link,$n],$a);
+		return $this->link->$n(...$a);
 	}
 
 	/** Create the target object and invoke it
@@ -333,7 +349,7 @@ class Assign extends Basic implements \ArrayAccess
 	function __invoke(...$a):mixed
 	{
 		$this->Create();
-		return \call_user_func_array($this->link,$a);
+		return ($this->link)(...$a);
 	}
 
 	function offsetSet(...$a):void
@@ -358,8 +374,7 @@ class Assign extends Basic implements \ArrayAccess
 	}
 }
 
-/** Core class of Eleanor PHP Library.
- * Provides shared runtime settings, logging configuration, error/exception handler storage, and lazy object creation. */
+/** Shared runtime settings and error handling configuration of Eleanor PHP Library. */
 abstract class Library extends Basic
 {
 	static
@@ -459,5 +474,5 @@ Library::$old_exception_handler=\set_exception_handler(function(\Throwable$E):vo
 		new E($m,$t,$E,file:$f,line:$l,input:['code'=>$c])->Log();
 	}
 
-	BSOD($m,$c,$f,$l,$E->hint ?? '',\property_exists($E,'input') ? $E->input : null);
+	BSOD($m,$c,$f,$l,$E->hint ?? '',$E->input ?? null);
 });
