@@ -2,62 +2,42 @@
 
 # Localization files
 
-This directory contains localization (l10n) files for library components. Each localization file must return an array where values may be:
+Localization files are executable PHP definitions that return an array. Use strings for fixed messages and closures for messages that need arguments, formatting or language-specific grammar.
 
-- strings — for simple translation cases;
-- Closures — for dynamic or structurally complex translations.
+## Naming and loading
 
-Example:
+Name files after the component and language code, for example `profile-en.php` and `profile-ru.php`. If no component name is needed, use `en.php`, `ru.php`, and so on.
+
+Example `profile-en.php`:
 
 ```php
+<?php
+use Eleanor\Classes\L10n\En;
+
 return [
 	'title'=>'User profile',
-	'items'=>fn(int$count)=>match($count){
-		0=>'No items',
-		1=>'One item',
-		default=>"$count items",
-	},
+	'items'=>fn(int$count)=>$count===0 ? 'No items' : $count.' '.En::Plural($count,'item'),
 ];
 ```
 
-Each file name must include a language suffix identifying the target language. Supported naming formats:
+A corresponding translation for another language should expose the same keys.
 
-```text
-[component-name]-[language-code].php
-[language-code].php
+```php
+use Eleanor\Classes\L10n;
+
+L10n::$code='en';
+$L=new L10n('profile',__DIR__.'/l10n/');
+
+echo $L['title'];
+echo ($L['items'])(5); # 5 items
 ```
 
-Examples:
+The constructor uses the current language code to select the file. The optional source directory must end with a slash; by default, the library's own `l10n/` directory is used. Pass an empty component name to load a language-only file, for example `new L10n('',__DIR__.'/l10n/')`.
 
-```text
-auth-en.php
-auth-ru.php
-en.php
-ru.php
-```
+A missing file, a file that does not return an array, or a missing translation key results in an exception. The loader does not automatically substitute another language.
 
 ## Why translations are programmable
 
-The localization system intentionally avoids gettext-style approaches based exclusively on static translation catalogs. While such approaches may work for simple substitutions, they become increasingly limited when dealing with complex linguistic rules, reusable translation logic, or dynamically structured messages. Translation files in Eleanor PHP Library are therefore designed as executable PHP definitions rather than static dictionaries. This provides several important capabilities:
+PHP closures allow translations to express reusable formatting and grammar logic directly. For example, a sentence containing quantities of apples and oranges can format each noun according to its own count, handle the absence of both, and use natural language appropriate to the selected locale.
 
-- reusable translation logic;
-- composition of translation logic;
-- dynamically generated messages;
-- language-specific grammatical rules;
-- arbitrarily complex pluralization;
-- context-aware formatting.
-
-## Example of a problematic gettext case
-
-Consider two variables representing quantities of apples and oranges. A proper translation system may need to produce:
-
-- `There's nothing`;
-- `There is just 1 apple`;
-- `There are just 5 apples`;
-- `There are 7 apples and 1 orange`;
-- `There are 10 oranges and 3 apples`;
-- `There are 5 oranges and apples each`.
-
-Such cases become significantly harder to express cleanly using static gettext pluralization rules, especially when multiple independently pluralized variables interact within a single sentence. The problem becomes even more complicated in languages with rich grammatical systems such as Russian.
-
-Load a file with `new \Eleanor\Classes\L10n('auth')` (for `auth-en.php` or `auth-ru.php`, depending on `L10n::$code`). The constructor also accepts a custom source directory with a trailing slash. Access a translation with `$L['title']` and invoke a closure with `($L['items'])(5)`. Language-specific formatting helpers are described in [classes/l10n/](../classes/l10n/README.md).
+Translation files are executed as PHP code; load them only from trusted sources. Use [language-specific helpers](../classes/l10n/README.md) for common operations such as date formatting and plural word forms.

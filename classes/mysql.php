@@ -33,13 +33,15 @@ class MySQL extends \Eleanor\Basic
 		$M->options(\MYSQLI_OPT_INT_AND_FLOAT_NATIVE,1);
 
 		try{
-			$M->real_connect($host,$user,$pass,$db,$port,$socket);
+			if(!$M->real_connect($host,$user,$pass,$db,$port,$socket))
+				throw new EM($M->connect_error,EM::CONNECT,...CallSite::Locate(),errno:$M->connect_errno,params:\compact('host','user','db','port','socket'));
 		}catch(\mysqli_sql_exception$E){
 			throw new EM($E->getMessage(),EM::CONNECT,$E,...CallSite::Locate(),errno:$E->getCode(),params:\compact('host','user','db','port','socket'));
 		}
 
 		try{
-			$M->set_charset($charset);
+			if(!$M->set_charset($charset))
+				throw new EM($M->error,EM::OTHER,...CallSite::Locate(),errno:$M->errno,query:$charset);
 		}catch(\mysqli_sql_exception$E){
 			throw new EM($E->getMessage(),EM::OTHER,$E,...CallSite::Locate(),errno:$E->getCode(),query:$charset);
 		}
@@ -111,9 +113,9 @@ class MySQL extends \Eleanor\Basic
 	 * @param array $d Data. Formats are described in Insert4 method
 	 * @param bool|string|array $ignore_odku IGNORE flag or contents for ON DUPLICATE KEY UPDATE structure
 	 * @param list<?scalar> $params Values for positional placeholders, in order (for ODKU).
-	 * @return int Insert ID
+	 * @return int|string Insert ID
 	 * @throws EM */
-	function Insert(string$t,array$d,bool|string|array$ignore_odku=true,array$params=[]):int
+	function Insert(string$t,array$d,bool|string|array$ignore_odku=true,array$params=[]):int|string
 	{
 		if(\is_bool($ignore_odku))
 		{
@@ -288,11 +290,15 @@ class MySQL extends \Eleanor\Basic
 	 * @throws EM */
 	function In(array$a,bool$not=false):string
 	{
-		if(\count($a)==1)
-			return($not ? '!=' : '=').$this->Escape(\array_first($a));
+		if(\count($a)<2)
+		{
+			$v=\array_first($a);
 
-		if(!$a)
-			return $not ? ' IS NOT NULL' : ' IS NULL';
+			if($v===null)
+				return $not ? ' IS NOT NULL' : ' IS NULL';
+
+			return ($not ? '!=' : '=').$this->Escape($v);
+		}
 
 		$in=\array_map($this->Escape(?),$a)
 			|> \join(',',?);
@@ -391,7 +397,20 @@ class MySQL extends \Eleanor\Basic
 			if($stmt and $this::BindParams($stmt,$params))
 			{
 				$close=$result;
-				return $result ? $stmt->get_result() : $stmt;
+
+				if(!$result)
+					return $stmt;
+
+				$R=$stmt->get_result();
+
+				if($R===false)
+					throw new EM($stmt->error ?: 'Statement did not return a result set',EM::PREPARED,...CallSite::Locate(),
+						errno:$stmt->errno,
+						query:$q,
+						params:$params
+					);
+
+				return $R;
 			}
 
 			throw new EM($stmt ? $stmt->error : $this->M->error,EM::PREPARED,...CallSite::Locate(),
@@ -436,9 +455,7 @@ class MySQL extends \Eleanor\Basic
 		if(!\trim($types,'s'))
 			return $stmt->execute($params);
 
-		$stmt->bind_param($types, ...$params);
-
-		return $stmt->execute();
+		return $stmt->bind_param($types,...$params) && $stmt->execute();
 	}
 }
 

@@ -18,7 +18,7 @@ The library assists development rather than dictating how applications must be s
 
 ### Requirements
 
-- PHP 8.6 or higher;
+- PHP 8.6 or higher (a 64-bit PHP build is required for TOTP);
 - `mysqli` for MySQL support;
 - `memcached` for the optional Memcached engine. A file-based cache is available without it.
 
@@ -88,6 +88,8 @@ The proxy's own accessible members take precedence over members of the same name
 The global handlers process selected PHP errors and uncaught exceptions. The built-in BSOD handler renders diagnostic output in HTML, JSON, plain text or CLI format. The logging subsystem automatically groups similar errors and compresses oversized logs when a supported compression extension is available.
 
 `Eleanor\Library` provides runtime settings, including the log directory and filters for selecting errors and exceptions. By default, logs are stored in `logs/` under the document root (or the working directory when the document root is unavailable). Web access to this directory should be restricted.
+
+`Eleanor\Classes\E::FromThrowable()` converts a throwable into a library exception, preserving its message, source file, line and the original throwable as the previous exception. The original exception code is added to the input data unless a non-null value for the `code` key is supplied. This allows failures to be logged using the library’s structured format without losing their original diagnostic details.
 
 ### Diagnostic call sites (`CallSite`)
 

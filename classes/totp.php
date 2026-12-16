@@ -21,37 +21,37 @@ class TOTP extends \Eleanor\Basic
 		$counter=\intdiv($time,$step);
 
 		# 64-bit counter in network byte order
-		$binary=\pack('N*',0).\pack('N*',$counter);
+		$binary=\pack('J',$counter);
 
 		$hash=\hash_hmac(static::ALGO,$binary,$secret,true);
 		$offset=\ord($hash[-1]) & 0x0F;
 
-		$value=(
-			((\ord($hash[$offset]) & 0x7F) << 24) |
-			((\ord($hash[$offset+1]) & 0xFF) << 16) |
-			((\ord($hash[$offset+2]) & 0xFF) << 8) |
-			(\ord($hash[$offset+3]) & 0xFF)
-		);
+		$value=\unpack('N',$hash,$offset)[1] & 0x7FFFFFFF;
 
 		return \str_pad((string)($value % (10 ** $digits)),$digits,'0',\STR_PAD_LEFT);
 	}
 
-	/** Verify TOTP code.
+	/** Verify a TOTP code.
 	 * @param string $secret Secret in raw format
 	 * @param string $code Code entered by user
-	 * @param int $digits Number of digits in generated code
+	 * @param int $digits Number of digits in the generated code, clamped to 6–8
 	 * @param int $step Time step in seconds
-	 * @param int $window Number of previous/next time steps accepted
-	 * @return bool */
-	static function Verify(string$secret,string$code,int$digits=6,int$step=30,int$window=1):bool
+	 * @param int $window Number of previous and next time steps accepted
+	 * @return ?int Matching time-step counter relative to \Eleanor\BASE_TIME, or null if verification fails. */
+	static function Verify(string$secret,string$code,int$digits=6,int$step=30,int$window=1):?int
 	{
-		$time=\time();
+		$counter=\intdiv(\time(),$step);
+		$digits=\clamp($digits,6,8);
 
-		for($i=-$window;$i<=$window;$i++)
-			if(\hash_equals(static::Code($secret,$time+$i*$step,$digits,$step),$code))
-				return true;
+		for($i=$window;$i>=-$window;$i--)
+		{
+			$c=$counter+$i;
 
-		return false;
+			if(\hash_equals(static::Code($secret,$c*$step,$digits,$step),$code))
+				return $c-\intdiv(\Eleanor\BASE_TIME,$step);
+		}
+
+		return null;
 	}
 
 	/** Generate otpauth URI for QR code.
@@ -67,6 +67,7 @@ class TOTP extends \Eleanor\Basic
 		$issuer=\rawurlencode($issuer);
 		$algo=\strtoupper(static::ALGO);
 		$secret=static::Base32Encode($secret);
+		$digits=\clamp($digits,6,8);
 
 		return "otpauth://totp/$acc?secret=$secret&issuer=$issuer&algorithm=$algo&digits=$digits&period=".$step;
 	}

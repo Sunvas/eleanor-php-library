@@ -21,8 +21,9 @@ Prefer removing unnecessary code over introducing new abstractions.
 - Keep Composer optional.
 - Preserve the existing namespace-aware autoloader.
 - Avoid mandatory routing, dependency injection containers, and framework-controlled application lifecycles.
-- Keep public APIs stable unless a change has a clear technical justification.
-- Prefer lazy initialization for expensive objects.
+- Keep public APIs stable within a release series. For a new major release, prefer a justified and documented breaking change over a compatibility layer.
+- Prefer lazy initialization for expensive objects. Keep failure handling at the operation responsible for the failure when possible.
+- Keep application-specific state and maintenance policies in the application.
 - Introduce external dependencies only when native PHP cannot provide a reasonable solution.
 
 ## Coding style

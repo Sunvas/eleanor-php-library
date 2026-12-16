@@ -17,29 +17,14 @@ class Serialized implements \Eleanor\Interfaces\Cache
 	function Put(string$k,mixed$v,int$ttl=86400):void
 	{
 		$f=$this->path.$k.'.s';
+		$v=\is_string($v) ? $v.' ' : \serialize($v);
+		$ttl=$ttl>0 ? \time()+$ttl : BASE_TIME;
 
-		if(\is_string($v))
-			$v.=' ';
-		else
-			$v=\serialize($v);
-
-		$bytes=\file_put_contents($f,$v,\LOCK_EX);
-
-		if($bytes===false)
-		{
-			new E('Unable to write to cache file',E::SYSTEM,file:$f,line:0)->Log();
-			return;
-		}
-
-		if($ttl>0)
-			$ttl+=time();
-		else
-			$ttl=BASE_TIME;
-
-		if($bytes!==\strlen($v) or !\touch($f,$ttl))
-		{
-			new E('Unable to finalize cache file',E::SYSTEM,file:$f,line:0)->Log();
-			\unlink($f);
+		try{
+			if(!Files::AtomicWrite($f,$v,$ttl))
+				new E('Unable to store cache file',E::SYSTEM,file:$f,line:0)->Log();
+		}catch(\StreamException$E){
+			E::FromThrowable($E,input:['path'=>$f])->Log();
 		}
 	}
 
@@ -49,38 +34,40 @@ class Serialized implements \Eleanor\Interfaces\Cache
 	function Get(string$k):mixed
 	{
 		$f=$this->path.$k.'.s';
-		$mtime=@\filemtime($f);
-
-		if($mtime!==BASE_TIME and $mtime<\time())
-		{
-			@unlink($f);
-			return null;
-		}
-
-		$fh=Files::LockFile($f,'rb',\LOCK_SH);
+		$fh=@\fopen($f,'rb');
 
 		if($fh===false)
-		{
-			Fail:
-			new E('Unable to load cache file',E::SYSTEM,file:$f,line:0)->Log();
 			return null;
+
+		try{
+			$stat=@\fstat($fh);
+
+			if($stat===false)
+				return null;
+
+			$mtime=$stat['mtime'];
+
+			if($mtime!==BASE_TIME and $mtime<\time())
+				return null;
+
+			$s=@\stream_get_contents($fh);
+		}finally{
+			\fclose($fh);
 		}
 
-		$s=\stream_get_contents($fh);
-		\fclose($fh);
+		if($s!==false)
+		{
+			if(\str_ends_with($s,' '))
+				return \substr($s,0,-1);
 
-		if($s===false)
-			goto Fail;
+			$v=@\unserialize($s,['allowed_classes'=>false]);
 
-		if(\str_ends_with($s,' '))
-			return \substr($s,0,-1);
+			if($v!==false or $s==='b:0;')
+				return $v;
+		}
 
-		$v=\unserialize($s,['allowed_classes'=>false]);
-
-		if($v===false && $s!=='b:0;')
-			goto Fail;
-
-		return $v;
+		new E('Unable to load cache file',E::SYSTEM,file:$f,line:0)->Log();
+		return null;
 	}
 
 	/** Remove value by cache key

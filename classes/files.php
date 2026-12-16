@@ -4,47 +4,73 @@ namespace Eleanor\Classes;
 /** Collection of functions for working with files */
 class Files extends \Eleanor\Basic
 {
-	/** Open the file and lock it
+	/** Open the file and lock it using stream exception mode.
 	 * @param string $path Path to the file
 	 * @param string $mode fopen mode
 	 * @param int $lock Lock mode, default is exclusive
-	 * @return resource|false */
+	 * @return resource|false
+	 * @throws \StreamException */
 	static function LockFile(string$path,string$mode='c',int$lock=\LOCK_EX):mixed
 	{
 		$context=\stream_context_create([
 			'stream'=>[
-				'error_mode'=>\StreamErrorMode::Silent,
+				'error_mode'=>\StreamErrorMode::Exception,
 			],
 		]);
 		$fh=\fopen($path,$mode,false,$context);
 
 		if($fh===false)
-		{
-			static::LogStreamErrors($path);
 			return false;
+
+		$locked=false;
+
+		try{
+			$locked=\flock($fh,$lock);
+		}finally{
+			if(!$locked)
+				\fclose($fh);
 		}
 
-		if(!\flock($fh,$lock))
-		{
-			\fclose($fh);
-			return false;
-		}
-
-		return $fh;
+		return $locked ? $fh : false;
 	}
 
-	/** Log all stored stream errors as system errors. Call immediately after a failed stream operation that stores errors.
-	 * @param string $f File path associated with the failed operation
-	 * @param bool $clear Whether to clear the stored stream errors after retrieving them */
-	static function LogStreamErrors(string$f,bool$clear=true):void
+	/** Atomically replace a local file, optionally setting its modification time.
+	 * Existing file permissions and ownership are not preserved.
+	 * @throws \StreamException */
+	static function AtomicWrite(string$path,string$data,?int$mtime=null):bool
 	{
-		$errors=\stream_last_errors();
+		# Avoid tempnam(), which may fall back to the system temporary directory and compromise atomic replacement.
+		$tmp=\dirname($path).\DIRECTORY_SEPARATOR.'.'.\bin2hex(\random_bytes(5)).'.tmp';
 
-		if($clear)
-			\stream_clear_errors();
+		$context=\stream_context_create([
+			'stream'=>[
+				'error_mode'=>\StreamErrorMode::Exception,
+			],
+		]);
 
-		foreach ($errors as $error)
-		    new E($error->message,E::SYSTEM,file:$f,line:0)->Log();
+		$fh=\fopen($tmp,'xb',false,$context);
+
+		if($fh===false)
+			return false;
+
+		$r=false;
+
+		try
+		{
+			try{
+				if(\fwrite($fh,$data)!==\strlen($data) or !\fflush($fh))
+					return false;
+			}finally{
+				$closed=\fclose($fh);
+			}
+
+			return $r=$closed
+				&& ($mtime===null || @\touch($tmp,$mtime))
+				&& @\rename($tmp,$path);
+		}finally{
+			if(!$r)
+				@\unlink($tmp);
+		}
 	}
 
 	/** Copy file or directory
@@ -55,25 +81,29 @@ class Files extends \Eleanor\Basic
 	{
 		$dest_dir=\dirname($destination);
 		$mk_dest_dir=fn()=>\is_dir($dest_dir) || \mkdir($dest_dir,0755,true);
-		$real_dest=fn()=>\realpath($dest_dir).\DIRECTORY_SEPARATOR.\basename($destination);
 
 		if(\is_link($source))
 		{
 			$target=\readlink($source);
-			return $target!==false && $mk_dest_dir() && \symlink($target,$real_dest());
+			return $target!==false && $mk_dest_dir() && \symlink($target,$destination);
 		}
 
 		if(\is_file($source))
-			return $mk_dest_dir() && \copy($source,$real_dest());
+			return $mk_dest_dir() && \copy($source,$destination);
 
 		if(!\is_dir($source) or !\is_readable($source) or !$mk_dest_dir())
 			return false;
 
 		$source=\realpath($source);
-		$destination=$real_dest();
+		$dest_dir=\realpath($dest_dir);
+
+		if($source===false or $dest_dir===false)
+			return false;
+
+		$destination=\realpath($destination) ?: $dest_dir.\DIRECTORY_SEPARATOR.\basename($destination);
 
 		# Prevention copying directory into itself
-		if($source===false or $source==$destination or \str_starts_with($destination,$source.\DIRECTORY_SEPARATOR))
+		if($source==$destination or \str_starts_with($destination,\rtrim($source,\DIRECTORY_SEPARATOR).\DIRECTORY_SEPARATOR))
 			return false;
 
 		if(!\is_dir($destination) and !\mkdir($destination,0755,true))
@@ -132,76 +162,63 @@ class Files extends \Eleanor\Basic
 		if(!\is_resource($stream) or $offset<0 or $length<0 or $buf<=0 or $len==0 and $length==0)
 			return null;
 
-		$size=\fstat($stream)['size'] ?? 0;
-		$length=\clamp($size-$offset,0,$length);
+		$stat=\fstat($stream);
+
+		if($stat===false)
+			return null;
+
+		$size=$stat['size'];
+		$offset=\min($offset,$size);
+		$length=\min($length,$size-$offset);
 		$diff=$len-$length;
 
-		if($diff==0 and $offset<$size)
+		if($diff>0)
 		{
-			\fseek($stream,$offset);
+			# Move the remaining data backwards
+			$start=$offset+$length;
 
-			if(\fwrite($stream,$replace)!==\strlen($replace))
-				return null;
-		}
-		elseif($offset>=$size)
-		{
-			\fseek($stream,0,SEEK_END);
-
-			if(\fwrite($stream,$replace)!==\strlen($replace))
-				return null;
-
-			$diff=$len;
-		}
-		else
-		{
-			# If replacement is longer than removed fragment
-			if($diff>0)
+			for($end=$size; $end>$start; $end=$i)
 			{
-				$start=$offset+$length;
-				$end=$size;
+				$i=\max($start,$end-$buf);
+				$chunk=$end-$i;
 
-				while($end>$start)
-				{
-					$i=\max($start,$end-$buf);
-
-					\fseek($stream,$i);
-					$data=\fread($stream,$end-$i);
-
-					if($data===false)
-						return null;
-
-					\fseek($stream,$i+$diff);
-
-					if(\fwrite($stream,$data)!==\strlen($data))
-						return null;
-
-					$end=$i;
-				}
-			}
-			else
-			{
-				for($i=$offset+$length; $i<$size; $i+=$buf)
-				{
-					\fseek($stream,$i);
-					$data=\fread($stream,\min($buf,$size-$i));
-					\fseek($stream,$i+$diff);
-
-					if($data===false or \fwrite($stream,$data)!==\strlen($data))
-						return null;
-				}
-
-				if(!\ftruncate($stream,$size+$diff))
+				if(\fseek($stream,$i)!==0)
 					return null;
-			}
 
-			if($len>0)
-			{
-				\fseek($stream,$offset);
+				$data=\fread($stream,$chunk);
 
-				if(\fwrite($stream,$replace)!==\strlen($replace))
+				if($data===false or \strlen($data)!==$chunk or \fseek($stream,$i+$diff)!==0)
+					return null;
+
+				if(\fwrite($stream,$data)!==$chunk)
 					return null;
 			}
 		}
+		elseif($diff<0)
+		{
+			# Move the remaining data forwards
+			for($i=$offset+$length; $i<$size; $i+=$chunk)
+			{
+				$chunk=\min($buf,$size-$i);
+
+				if(\fseek($stream,$i)!==0)
+					return null;
+
+				$data=\fread($stream,$chunk);
+
+				if($data===false or \strlen($data)!==$chunk or \fseek($stream,$i+$diff)!==0)
+					return null;
+
+				if(\fwrite($stream,$data)!==$chunk)
+					return null;
+			}
+
+			if(!\ftruncate($stream,$size+$diff))
+				return null;
+		}
+
+		if($len>0 and (\fseek($stream,$offset)!==0 or \fwrite($stream,$replace)!==$len))
+			return null;
 
 		return $diff;
 	}

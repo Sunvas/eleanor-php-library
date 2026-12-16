@@ -68,7 +68,7 @@ class EM extends \Eleanor\Abstracts\E
 
 		$this->LogWriter(
 			\Eleanor\Library::$logs.$type,
-			\md5($this->line.$this->file.$this->code),
+			\md5("$this->line.$this->file.$this->code"),
 		);
 	}
 
@@ -85,6 +85,7 @@ class EM extends \Eleanor\Abstracts\E
 		$data['l']=$this->line;
 		$data['m']=$this->message;
 		$data['f']=$this->file;
+		$data['e']=$this->errno;
 
 		$log=$this->message.\PHP_EOL;
 
@@ -104,9 +105,11 @@ LOG;
 
 				if(isset($this->params['socket']))
 				{
-					$data['socket']=$this->params['socket'] ?? '-';
+					$data['socket']=$this->params['socket'];
 					$log.='Socket: '.$data['socket'].\PHP_EOL;
 				}
+				else
+					unset($data['socket']);
 			break;
 
 			case self::QUERY:
@@ -138,6 +141,9 @@ LOG;
 
 			break;
 		}
+
+		if($this->errno)
+			$log.='Error number: '.$this->errno.\PHP_EOL;
 
 		$log.=<<<LOG
 File: {$data['f']}[{$data['l']}]

@@ -19,9 +19,7 @@ class Memcached implements \Eleanor\Interfaces\Cache
 		$this->M=new \Memcached;
 
 		# Since this cache engine is highly environment-specific, valid configuration values are recommended
-		$this->M->addServers(static::$servers);
-
-		if(!$this->M->getVersion())
+		if(!$this->M->addServers(static::$servers) or !$this->M->getVersion())
 			throw new E('Memcached server is unavailable',E::SYSTEM,
 				hint:'Try removing the file '.__FILE__,
 				input:static::$servers
@@ -67,7 +65,8 @@ class Memcached implements \Eleanor\Interfaces\Cache
 	 * @param string $k Cache key */
 	function Delete(string$k):void
 	{
-		$this->M->delete($this->prefix.$k);
+		if(!$this->M->delete($this->prefix.$k) and $this->M->getResultCode()!==\Memcached::RES_NOTFOUND)
+			new E('Unable to delete value from Memcached',E::SYSTEM,input:['key'=>$k])->Log();
 	}
 }
 

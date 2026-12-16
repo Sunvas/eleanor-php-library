@@ -40,17 +40,23 @@ function Delete(string$k):void;
 
 ## Keys and TTL
 
-Cache keys are strings. It is recommended to compose keys from logical tags, for example:
+The cache manager accepts non-empty keys containing only ASCII letters, digits, dots, underscores and hyphens. Invalid keys result in an exception. Compose keys from logical tags, for example:
 
 ```text
 module_section_item
 ```
 
-The `$ttl` argument is the time-to-live in seconds. The default value is `86400` seconds; `0` means no time-based expiration. The cache manager treats `null` passed to `Put()` as a request to delete the entry.
+The `$ttl` argument is the time-to-live in seconds. The default value is `86400` seconds; `0` means no time-based expiration. The cache manager treats `null` passed to `Put()` as a request to delete the entry. Pass `backup:true` to `Put()` with a null value or to `Delete()` to remove the optional JSON backup as well.
 
 ## Cache Misses
 
 All cache engines return `null` when a key is missing or cannot be read. A cached `false` value is returned as `false` and is not treated as a cache miss.
+
+## File storage and backups
+
+The file-based engine replaces cache files atomically. Expiration is checked when reading an entry; expired files are treated as cache misses but are not automatically deleted. The file modification time encodes the expiration deadline (or the no-expiration marker); changing it externally changes how expiration is interpreted. Applications are responsible for cleaning up unused cache files.
+
+Optional JSON backups maintained by the cache manager are also written atomically. Restore behavior is controlled by the `$ttl` argument of `Cache::Get()`: a negative value disables backup usage, zero restores and returns the backup without expiration, and a positive value restores the backup for that many seconds but returns `null`, allowing the caller to regenerate the cache. JSON backups do not preserve PHP object types. The serialized file engine also disables class instantiation when unserializing cached values; do not rely on object types being preserved across backends.
 
 ## Adding a New Engine
 

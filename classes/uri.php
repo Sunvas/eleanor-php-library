@@ -34,9 +34,10 @@ class Uri extends \Eleanor\Basic
 			return \substr($_SERVER['CLEAN_URI'],\strlen(\Eleanor\SITEDIR));
 
 		$uri=$_SERVER['REQUEST_URI'] ?? '';
+		$script=$_SERVER['SCRIPT_NAME'];
 
 		# Traditional query-based URL: link like /index.php?param=value
-		if(\str_starts_with($uri,$_SERVER['SCRIPT_NAME']))
+		if($uri===$script or \str_starts_with($uri,$script.'?'))
 			return '';
 
 		# Traditional query-based URL: site root / with or without query /?param=value
@@ -66,7 +67,7 @@ class Uri extends \Eleanor\Basic
 	/** Generate query string
 	 * @param array $a Parameters for query. Elements with integer keys are treated as raw query fragments.
 	 * @param bool $q Add ? to the beginning, if it was possible to assemble query string
-	 * @param string $d Separator of parameters
+	 * @param string $d Parameter separator. Use '&' for raw URIs and '&amp;' for HTML.
 	 * @return string */
 	static function Query(array$a,bool$q=true,string$d='&amp;'):string
 	{
@@ -87,7 +88,7 @@ class Uri extends \Eleanor\Basic
 			elseif(\is_string($v))
 				$r[]=$k.'='.\urlencode($v);
 			elseif(\is_array($v))
-				self::Nested($v,$k,$r);# [
+				self::Nested($v,$k,$r);
 			elseif($v)
 				$r[]=$k;
 		}
@@ -102,20 +103,24 @@ class Uri extends \Eleanor\Basic
 	private static function Nested(array$a,string$p,array&$r):void
 	{
 		$p.='%5B';# [
+		$e='%5D';# ]
 		$is_list=\array_is_list($a);
 
 		foreach($a as $k=>$v)
 		{
-			$k=$p.($is_list ? '' : \urlencode($k)).'%5D';# ]
+			$c=$is_list ? null : \urlencode($k);
 
 			if(\is_int($v))
-				$r[]=$k.'='.$v;
+				$r[]="$p$c$e=$v";
 			elseif(\is_string($v))
-				$r[]=$k.'='.\urlencode($v);
+				$r[]="$p$c$e=".\urlencode($v);
 			elseif(\is_array($v))
-				self::Nested($v,$k,$r);# [
+			{
+				$c??=\urlencode($k);
+				self::Nested($v,"$p$c$e",$r);
+			}
 			elseif($v)
-				$r[]=$k;
+				$r[]="$p$c$e";
 		}
 	}
 }

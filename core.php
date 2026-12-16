@@ -471,7 +471,7 @@ Library::$old_exception_handler=\set_exception_handler(function(\Throwable$E):vo
 			default=>E::USER
 		};
 
-		new E($m,$t,$E,file:$f,line:$l,input:['code'=>$c])->Log();
+		E::FromThrowable($E,$t)->Log();
 	}
 
 	BSOD($m,$c,$f,$l,$E->hint ?? '',$E->input ?? null);

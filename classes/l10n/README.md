@@ -1,65 +1,40 @@
 [Русская версия](README.ru.md)
 
-# Localization Helpers Directory
+# Localization helpers
 
-This directory contains localization helper classes used by the Eleanor PHP Library. Localization helpers provide language-specific formatting logic that cannot be represented as simple translation strings. Typical examples are date formatting, plural forms and other grammar-dependent operations.
+Language-specific helpers in the `Eleanor\Classes\L10n` namespace provide formatting logic that is independent of individual translation files.
 
-## Namespace
+## Date formatting
 
-All helper classes in this directory belong to the `Eleanor\Classes\L10n` namespace. For example:
-
-```php
-namespace Eleanor\Classes\L10n;
-class En
-{
-    // ...
-}
-```
-
-The main `Eleanor\Classes\L10n` facade selects a helper class by the current language code and calls its static methods.
-
-## File Naming
-
-Each file represents one language helper and should be named after the lowercase language code:
-
-```text
-en.php
-ru.php
-```
-
-The class name should use the same code in PascalCase:
+The `Eleanor\Classes\L10n::Date()` method selects a helper using the current value of `L10n::$code` and delegates date formatting to it.
 
 ```php
-Eleanor\Classes\L10n\En
-Eleanor\Classes\L10n\Ru
+use Eleanor\Classes\L10n;
+use Eleanor\Enums\DateFormat;
+
+L10n::$code='en';
+$date=L10n::Date('2026-12-16 12:30',DateFormat::TextDateTime);
 ```
 
-## Required Interface
+Pass a Unix timestamp or a date/time string. A value of `0` or an empty string means the current date and time. If parsing fails, the method returns an empty string. See [DateFormat](../../enums/README.md) for the available output formats.
 
-Language helpers must implement `Eleanor\Interfaces\L10n`. Currently the interface requires the `Date()` method:
+## Language-specific methods
+
+Additional methods are called on the helper class itself, not through the common facade. For example, English and Russian use different pluralization signatures:
 
 ```php
-static function Date(int|string $d, \Eleanor\Enums\DateFormat $f): string;
+use Eleanor\Classes\L10n\{En,Ru};
+
+En::Plural(2,'item'); # items
+Ru::Plural(21,'элемент','элемента','элементов'); # элемент
 ```
 
-The method should format a timestamp or date/time string according to the requested `DateFormat` case.
+## Adding a language
 
-## Common Helper Methods
+1. Create a lowercase file named after the language code, for example `de.php`.
+2. Declare a class in the `Eleanor\Classes\L10n` namespace, for example `De`. The class name and language code must match regardless of letter case, following the library's autoloading conventions.
+3. Implement `Eleanor\Interfaces\L10n` with its required static `Date()` method.
+4. Add any language-specific formatting methods as needed.
+5. Set `Eleanor\Classes\L10n::$code` to select the new helper and provide the corresponding translation files.
 
-Helpers may define additional language-specific methods, such as:
-
-- `Plural()` for plural word forms;
-- internal helpers for date/month name formatting.
-
-These methods are not part of the shared interface unless they are explicitly needed by generic library code.
-
-## Adding a New Language
-
-To add a new helper:
-
-1. Create a file named after the language code, for example `de.php`.
-2. Declare a class in the `Eleanor\Classes\L10n` namespace, for example `De`.
-3. Implement `Eleanor\Interfaces\L10n`.
-4. Provide the required `Date()` method and any additional language-specific helpers.
-
-See the existing [English](en.php) and [Russian](ru.php) implementations for working examples. Set `Eleanor\Classes\L10n::$code` to select the language. Translation files are described in [l10n/](../../l10n/README.md).
+See the existing [English](en.php) and [Russian](ru.php) implementations. Translation definitions are described in [l10n/](../../l10n/README.md).

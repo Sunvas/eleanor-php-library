@@ -56,6 +56,13 @@ class E extends \Eleanor\Abstracts\E
 			.($this->hint ? "\n Hint: ".$this->hint : '');
 	}
 
+	/** Convert a throwable to an Eleanor exception, preserving its original details. */
+	static function FromThrowable(\Throwable$E,int$code=self::SYSTEM,array$input=[]):static
+	{
+		$input['code']??=$E->getCode();
+		return new static($E->getMessage(),$code,$E,$E->getFile(),$E->getLine(),input:$input);
+	}
+
 	/** Logging */
 	function Log():void
 	{
@@ -76,7 +83,7 @@ class E extends \Eleanor\Abstracts\E
 		try{
 			$this->LogWriter(
 				\Eleanor\Library::$logs.$type,
-				\md5($this->line.$this->file.$this->code.$this->message.$this->hint)
+				\md5("$this->line.$this->file.$this->code.$this->message.$this->hint")
 			);
 		}finally{
 			static::$logging=false;

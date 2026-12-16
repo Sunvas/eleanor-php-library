@@ -14,7 +14,7 @@ class Cache extends \Eleanor\Basic
 	readonly \Eleanor\Interfaces\Cache $Engine;
 
 	/** @var JSON flags used for cache backup files */
-	protected const int JSON=JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE;
+	protected const int JSON=\JSON_UNESCAPED_SLASHES | \JSON_UNESCAPED_UNICODE;
 
 	/** @param ?string $path Path to the directory where cache files are stored.
 	 *     If null, DOCUMENT_ROOT environment variable or current working directory is used, with /cache appended.
@@ -25,7 +25,8 @@ class Cache extends \Eleanor\Basic
 		$path??=\rtrim(\getenv('DOCUMENT_ROOT') ?: \getcwd(),\DIRECTORY_SEPARATOR).'/cache';
 		$path=$path ? \rtrim($path,\DIRECTORY_SEPARATOR) : \sys_get_temp_dir();
 
-		if(!\is_dir($path) and !\mkdir($path,0755,true) or !\is_writeable($path))
+		# Recheck directory existence in case another process created it concurrently.
+		if(!\is_dir($path) and !@\mkdir($path,0755,true) and !\is_dir($path) or !\is_writeable($path))
 			throw new E('Cache folder is unreachable',E::SYSTEM,input:['path'=>$path]);
 
 		$engines=__DIR__.'/cache/';
@@ -61,18 +62,29 @@ class Cache extends \Eleanor\Basic
 
 		$this->Engine->Put($key,$value,$ttl);
 
-		if($backup)
-		{
-			$json=\json_encode($value,static::JSON);
+		if(!$backup)
+			return;
 
-			if($json===false)
-				new E('Unable to encode cache backup to JSON',E::SYSTEM,input:[
-					'key'=>$key,
-					'value'=>$value,
-					'code'=>\json_last_error(),
-				])->Log();
-			elseif(\file_put_contents($this->backup.$key.'.json',$json,\LOCK_EX)!==\strlen($json))
-				new E('Unable to store cache backup',E::SYSTEM,file:$this->backup.$key.'.json',line:0)->Log();
+		$json=\json_encode($value,static::JSON);
+
+		if($json===false)
+		{
+			new E('Unable to encode cache backup to JSON',E::SYSTEM,input:[
+				'key'=>$key,
+				'value'=>$value,
+				'code'=>\json_last_error(),
+			])->Log();
+
+			return;
+		}
+
+		$f=$this->backup.$key.'.json';
+
+		try{
+			if(!Files::AtomicWrite($f,$json))
+				new E('Unable to store cache backup',E::SYSTEM,file:$f,line:0)->Log();
+		}catch(\StreamException$E){
+			E::FromThrowable($E,input:['path'=>$f])->Log();
 		}
 	}
 
@@ -94,24 +106,10 @@ class Cache extends \Eleanor\Basic
 			return $value;
 
 		$f=$this->backup.$key.'.json';
-
-		if(!\is_file($f))
-			return null;
-
-		$fh=Files::LockFile($f,'rb',\LOCK_SH);
-
-		if($fh===false)
-		{
-			Fail:
-			new E('Unable to load cache backup',E::SYSTEM,file:$f,line:0)->Log();
-			return null;
-		}
-
-		$json=\stream_get_contents($fh);
-		\fclose($fh);
+		$json=@\file_get_contents($f);
 
 		if($json===false)
-			goto Fail;
+			return null;
 
 		$json=\json_decode($json,true);
 		$code=\json_last_error();

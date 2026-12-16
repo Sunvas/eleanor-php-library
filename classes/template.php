@@ -76,8 +76,8 @@ enum Template_Type
 	 * @return ?string */
 	private function Object(string$n,array$p,object$O):?string
 	{
-		# Support only for explicit methods
-		return \method_exists($O,$n) ? $O->$n(...$p) : null;
+		# Match public methods case-sensitively, consistent with other template sources.
+		return \in_array($n,\get_class_methods($O),true) ? $O->$n(...$p) : null;
 	}
 }
 
@@ -87,13 +87,6 @@ class Template extends \Eleanor\Abstracts\Append implements \ArrayAccess
 	/** Extension of processed files, must start with . */
 	const string EXT='.php';
 
-	/** @var array $queue Template sources to load. Values appended via $T[]. Accepted values are:
-	 * string as paths to folder with files;
-	 * string as paths to file returning array or object;
-	 * object;
-	 * array;
-	 * Sources are checked in reverse appending order: the last added source has the highest priority. */
-	protected(set) array $queue=[];
 
 	/** @var bool Flag allowing appending results to storage property */
 	private bool $append=true;
@@ -112,7 +105,6 @@ class Template extends \Eleanor\Abstracts\Append implements \ArrayAccess
 		get{
 			$clone=clone$this;
 
-			$clone->queue=&$this->queue;
 			$clone->loaded=&$this->loaded;
 			$clone->default=&$this->default;
 			$clone->computed=&$this->computed;
@@ -124,12 +116,18 @@ class Template extends \Eleanor\Abstracts\Append implements \ArrayAccess
 	/** @var array $loaded Loaded templates [type, contents] */
 	private array $loaded=[];
 
-	/** @param array|string $queue See description above
+	/** @param array|string $sources Template sources to load. Values appended via $T[]. Accepted values are:
+	 * string as paths to folder with files;
+	 * string as paths to file returning array or object;
+	 * object;
+	 * array;
+	 * Sources are checked in reverse appending order: the last added source has the highest priority.
 	 * @var array $default Default variables being passed to all templates. Can be accessed via ArrayAccess
 	 * @var array $computed Array of closures: computed variables being passed to all templates. */
-	function __construct(array|string$queue=[],private array$default=[],private array$computed=[])
+	function __construct(array|string$sources=[],private array$default=[],private array$computed=[])
 	{
-		$this->queue=(array)$queue;
+		foreach((array)$sources as $src)
+			$this[]=$src;
 	}
 
 	/** Template source
@@ -139,59 +137,6 @@ class Template extends \Eleanor\Abstracts\Append implements \ArrayAccess
 	 * @throws E */
 	function __invoke(string$n,...$a):string|self
 	{
-		$fresh=[];
-
-		try
-		{
-			while($this->queue)
-			{
-				$item=\array_pop($this->queue);
-
-				# Templates based on array
-				if(\is_array($item))
-					$fresh[]=[Template_Type::array,$item];
-
-				# Templates based on object
-				elseif(\is_object($item))
-					$fresh[]=[Template_Type::object,$item];
-
-				# Templates based on directory: there are files inside it
-				elseif(\is_dir($item))
-				{
-					$files=[];
-
-					foreach(\scandir($item) ?: [] as $f)
-						if(\str_ends_with($f,static::EXT))
-							$files[]=\strrchr($f,'.',true);
-
-					if($files)
-						$fresh[]=[Template_Type::dir,[\rtrim($item,\DIRECTORY_SEPARATOR),$files]];
-				}
-
-				# Templates based on file: either object or array
-				elseif(\is_file($item))
-				{
-					\ob_start();
-
-					try{
-						$content=AwareInclude($item);
-					}finally{
-						\ob_end_clean();
-					}
-
-					if(\is_array($content))
-						$fresh[]=[Template_Type::array,$content];
-					elseif(\is_object($content))
-						$fresh[]=[Template_Type::object,$content];
-				}
-			}
-		}
-		finally
-		{
-			if($fresh)
-				\array_unshift($this->loaded,...$fresh);
-		}
-
 		$vars=$this->default;
 
 		# Computed variables
@@ -207,9 +152,13 @@ class Template extends \Eleanor\Abstracts\Append implements \ArrayAccess
 			$this->append=true;
 		}
 
-		# Searching for the template
-		foreach($this->loaded as [$Type,$item])
+		# Search templates in the reverse registration order
+		$k=\count($this->loaded);
+
+		while($k-->0)
 		{
+			[$Type,$item]=$this->loaded[$k];
+
 			if($Type===Template_Type::dir)
 			{
 				# The only parameter passed as an array to the directory template is extracted as variables. This allows passing &links.
@@ -227,23 +176,57 @@ class Template extends \Eleanor\Abstracts\Append implements \ArrayAccess
 		throw new E("Template '$n' not found",E::PHP,...\Eleanor\CallSite::Locate());
 	}
 
-	/** Set a default variable or append the template source to the queue
+	/** Set a default variable or register a template source.
 	 * @param ?string $offset Key
-	 * @param mixed $value Value. If value is a static \Closure, it is assumed to be a computed variable. */
+	 * @param mixed $value Value. If value is a static \Closure, it is assumed to be a computed variable.
+	 * @throws \Throwable */
 	function offsetSet(mixed$offset,mixed$value):void
 	{
-		if($offset===null)
-			$this->queue[]=$value;
-		elseif(($value instanceof \Closure) && new \ReflectionFunction($value)->isStatic())
+		if($offset!==null)
 		{
-			$this->computed[$offset]=$value;
-			unset($this->default[$offset]);
+			if(($value instanceof \Closure) && new \ReflectionFunction($value)->isStatic())
+			{
+				$this->computed[$offset]=$value;
+				unset($this->default[$offset]);
+			}
+			else
+			{
+				$this->default[$offset]=$value;
+				unset($this->computed[$offset]);
+			}
+
+			return;
 		}
-		else
+
+		if(\is_string($value))
 		{
-			$this->default[$offset]=$value;
-			unset($this->computed[$offset]);
+			if(\is_dir($value))
+			{
+				$files=[];
+
+				foreach(\scandir($value) ?: [] as $f)
+					if(\str_ends_with($f,static::EXT))
+						$files[]=\strrchr($f,'.',true);
+
+				if($files)
+					$this->loaded[]=[Template_Type::dir,[\rtrim($value,\DIRECTORY_SEPARATOR),$files]];
+
+				return;
+			}
+
+			\ob_start();
+
+			try{
+				$value=AwareInclude($value);
+			}finally{
+				\ob_end_clean();
+			}
 		}
+
+		if(\is_array($value))
+			$this->loaded[]=[Template_Type::array,$value];
+		elseif(\is_object($value))
+			$this->loaded[]=[Template_Type::object,$value];
 	}
 
 	/** Check default variable availability
