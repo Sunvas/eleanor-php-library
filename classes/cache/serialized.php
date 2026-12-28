@@ -16,8 +16,10 @@ class Serialized implements \Eleanor\Interfaces\Cache
 	 * @param int $ttl Time To Live in seconds. When set to 0, the cache never expires */
 	function Put(string$k,mixed$v,int$ttl=86400):void
 	{
-		$f=$this->path.$k.'.s';
+		# A trailing space marks raw strings so Get() can distinguish the string 'b:0;' from serialized false.
 		$v=\is_string($v) ? $v.' ' : \serialize($v);
+
+		$f=$this->path.$k.'.s';
 		$ttl=$ttl>0 ? \time()+$ttl : BASE_TIME;
 
 		try{

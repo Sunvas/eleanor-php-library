@@ -62,5 +62,5 @@ abstract class Append extends \Eleanor\Basic implements \Stringable
 	}
 }
 
-# Not required here because class name matches filename
+# Not required here because the symbol name matches the filename and no alias is needed.
 return Append::class;

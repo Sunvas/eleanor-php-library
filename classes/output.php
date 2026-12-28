@@ -5,7 +5,7 @@ namespace Eleanor\Classes;
 class Output extends \Eleanor\Basic
 {
 	protected const string
-		/** @var string Powered-by HTTP header. Feel free to modify it whatever you want! */
+		/** @var string Powered-by HTTP header. Feel free to modify it however you want! */
 		POWERED='X-Powered-CMS: Eleanor PHP Library https://eleanor-cms.com/library',
 
 		/** @var string Default Content-Security-Policy header. The script-src directive must come last, as nonces are appended to it. */
@@ -22,7 +22,7 @@ class Output extends \Eleanor\Basic
 		if($etag!=='')
 			$match=$if_match==="\"$etag\"";
 
-		# ETag contains expired time
+		# The ETag encodes the expiration time.
 		elseif(\preg_match('#"e=(\d{1,12})"#',$if_match,$matches)>0)
 		{
 			$timestamp=\Eleanor\BASE_TIME+(int)$matches[1];
@@ -138,5 +138,5 @@ class Output extends \Eleanor\Basic
 	}
 }
 
-# Not required here because class name matches filename
+# Not required here because the symbol name matches the filename and no alias is needed.
 return Output::class;

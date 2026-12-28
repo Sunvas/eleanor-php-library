@@ -154,5 +154,5 @@ LOG;
 	}
 }
 
-# Not required here because class name matches filename
+# Not required here because the symbol name matches the filename and no alias is needed.
 return EM::class;

@@ -9,12 +9,13 @@ class TOTP extends \Eleanor\Basic
 		ALGO='sha256',
 		ALPHABET='ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
 
-	/** Generate current TOTP code.
-	 * @param string $secret Secret in raw format
-	 * @param ?int $time Unix timestamp. Current time is used when null
-	 * @param int $digits Number of digits in generated code
-	 * @param int $step Time step in seconds
-	 * @return string */
+	/** Generate a TOTP code for the current or specified time.
+	 * @param string $secret Raw secret bytes
+	 * @param ?int $time Unix timestamp, or null for the current time
+	 * @param int $digits Number of digits in the generated code. Use 6–8 digits to match Verify() and URI().
+	 * @param int $step Positive time step in seconds
+	 * @return string TOTP code padded with leading zeros
+	 * @throws \DivisionByZeroError If $step is 0 */
 	static function Code(string$secret,?int$time=null,int$digits=6,int$step=30):string
 	{
 		$time??=\time();
@@ -31,13 +32,15 @@ class TOTP extends \Eleanor\Basic
 		return \str_pad((string)($value % (10 ** $digits)),$digits,'0',\STR_PAD_LEFT);
 	}
 
-	/** Verify a TOTP code.
-	 * @param string $secret Secret in raw format
-	 * @param string $code Code entered by user
+	/** Verify a TOTP code, checking time steps from newest to oldest.
+	 * The caller is responsible for tracking previously accepted counters to prevent replay.
+	 * @param string $secret Raw secret bytes
+	 * @param string $code Code entered by the user, including any leading zeros
 	 * @param int $digits Number of digits in the generated code, clamped to 6–8
-	 * @param int $step Time step in seconds
-	 * @param int $window Number of previous and next time steps accepted
-	 * @return ?int Matching time-step counter relative to \Eleanor\BASE_TIME, or null if verification fails. */
+	 * @param int $step Positive time step in seconds
+	 * @param int $window Number of time steps to check on each side of the current step. Zero checks only the current step.
+	 * @return ?int Matching time-step counter relative to \Eleanor\BASE_TIME, or null if verification fails.
+	 * @throws \DivisionByZeroError If $step is 0 */
 	static function Verify(string$secret,string$code,int$digits=6,int$step=30,int$window=1):?int
 	{
 		$counter=\intdiv(\time(),$step);
@@ -54,13 +57,13 @@ class TOTP extends \Eleanor\Basic
 		return null;
 	}
 
-	/** Generate otpauth URI for QR code.
+	/** Generate an otpauth URI for a QR code.
 	 * @param string $issuer Site or application name
 	 * @param string $account User login or account label
-	 * @param string $secret Secret in raw format should be generated via random_bytes(32)
-	 * @param int $digits Number of digits in generated code
-	 * @param int $step Time step in seconds
-	 * @return string */
+	 * @param string $secret Raw secret bytes, e.g. the result of random_bytes(32)
+	 * @param int $digits Number of digits in the generated code, clamped to 6–8
+	 * @param int $step Positive time step in seconds
+	 * @return string otpauth URI containing the Base32-encoded secret */
 	static function URI(string$issuer,string$account,string$secret,int$digits=6,int$step=30):string
 	{
 		$acc=\rawurlencode($issuer.':'.$account);
@@ -91,5 +94,5 @@ class TOTP extends \Eleanor\Basic
 	}
 }
 
-# Not required here because class name matches filename
+# Not required here because the symbol name matches the filename and no alias is needed.
 return TOTP::class;

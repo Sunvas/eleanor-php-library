@@ -116,26 +116,31 @@ class Template extends \Eleanor\Abstracts\Append implements \ArrayAccess
 	/** @var array $loaded Loaded templates [type, contents] */
 	private array $loaded=[];
 
-	/** @param array|string $sources Template sources to load. Values appended via $T[]. Accepted values are:
-	 * string as paths to folder with files;
-	 * string as paths to file returning array or object;
-	 * object;
-	 * array;
-	 * Sources are checked in reverse appending order: the last added source has the highest priority.
-	 * @var array $default Default variables being passed to all templates. Can be accessed via ArrayAccess
-	 * @var array $computed Array of closures: computed variables being passed to all templates. */
+	/** Register template sources. The last added source has the highest priority.
+	 * @param array|string $sources A single path or a list of sources. Each source can be
+	 *  - a path to a directory containing template files
+	 *  - a path to a PHP file returning an array or object
+	 *  - an array of strings or \Closure instances keyed by template name
+	 *  - an object whose public methods serve as templates
+	 *  To register a single template collection (array or object), use new Template([$templates]).
+	 *  Additional sources can be registered via $T[]=$source.
+	 * @param array $default Default variables for all templates, accessible via ArrayAccess (e.g. $T['title'])
+	 * @param array $computed Callbacks keyed by variable name, evaluated on every render, even when the caller overrides their values.
+	 * @throws E If a source path points to neither a file nor a directory
+	 * @throws \Throwable If a PHP source file throws during registration */
 	function __construct(array|string$sources=[],private array$default=[],private array$computed=[])
 	{
 		foreach((array)$sources as $src)
 			$this[]=$src;
 	}
 
-	/** Template source
-	 * @param string $n Template name
-	 * @param array $a Arguments
-	 * @return string|self
-	 * @throws E */
-	function __invoke(string$n,...$a):string|self
+	/** Render a template.
+	 * 𝕋 (U+1D54B, Mathematical Double-Struck Capital T) stands for Template and helps avoid conflicts with named template arguments.
+	 * @param string $𝕋 Template name
+	 * @param mixed ...$a Positional and named template arguments
+	 * @return string|self Rendered output on the primary instance, or $this when chaining calls
+	 * @throws E If the template is not found */
+	function __invoke(string$𝕋,...$a):string|self
 	{
 		$vars=$this->default;
 
@@ -164,16 +169,16 @@ class Template extends \Eleanor\Abstracts\Append implements \ArrayAccess
 				# The only parameter passed as an array to the directory template is extracted as variables. This allows passing &links.
 				$extract??=isset($a[0]) && \count($a)==1 && \is_array($a[0]);
 
-				$result=$Type->Get($n,($extract ? $a[0] : $a)+$vars,static::EXT,...$item);
+				$result=$Type->Get($𝕋,($extract ? $a[0] : $a)+$vars,static::EXT,...$item);
 			}
 			else
-				$result=$Type->Get($n,$a+$vars,$item);
+				$result=$Type->Get($𝕋,$a+$vars,$item);
 
 			if(null!==$result)
 				return parent::__invoke($result);
 		}
 
-		throw new E("Template '$n' not found",E::PHP,...\Eleanor\CallSite::Locate());
+		throw new E("Template '$𝕋' not found",E::PHP,...\Eleanor\CallSite::Locate());
 	}
 
 	/** Set a default variable or register a template source.
@@ -263,5 +268,5 @@ class Template extends \Eleanor\Abstracts\Append implements \ArrayAccess
 	}
 }
 
-# Not required here because class name matches filename
+# Not required here because the symbol name matches the filename and no alias is needed.
 return Template::class;

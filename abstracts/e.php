@@ -28,12 +28,12 @@ abstract class E extends \Exception implements Loggable
 	 * @return string Formatted log entry */
 	abstract protected function LogItem(array&$data):string;
 
-	/** Write exception data to log files. Logging uses three files:
-	 *     - *.log Human-readable text log
-	 *     - *.json Structured data used for grouping identical entries
-	 *     - *.lock File lock for concurrent access
+	/** Append a new log entry or update an existing entry with the same ID in place.
+	 *  - *.log   Human-readable exception log
+	 *  - *.json  Index mapping each entry ID to its byte offset, byte length and accumulated data
+	 *  - *.lock  Exclusive lock protecting both the log and its index during updates and rotation
 	 * @param string $path Log file path without extension
-	 * @param string $id Unique log entry identifier */
+	 * @param string $id Identifier used to group repeated occurrences into a single log entry */
 	protected function LogWriter(string$path,string$id):void
 	{
 		$dir=\dirname($path);
@@ -266,5 +266,5 @@ abstract class E extends \Exception implements Loggable
 	}
 }
 
-# Not required here because class name matches filename
+# Not required here because the symbol name matches the filename and no alias is needed.
 return E::class;

@@ -5,7 +5,7 @@ namespace Eleanor\Classes;
 class E extends \Eleanor\Abstracts\E
 {
 	const int
-		/** Error in php code: the responsible person is the one who wrote this code (developer) */
+		/** Error in PHP code: the responsible person is the one who wrote this code (developer) */
 		PHP=1,
 
 		/** System error (e.g. no access to a file): the responsible person is the one who can fix it (sysadmin) */
@@ -56,7 +56,11 @@ class E extends \Eleanor\Abstracts\E
 			.($this->hint ? "\n Hint: ".$this->hint : '');
 	}
 
-	/** Convert a throwable to an Eleanor exception, preserving its original details. */
+	/** Wrap a throwable in an Eleanor exception, preserving its message, source location and exception chain.
+	 * @param \Throwable $E Original throwable
+	 * @param int $code Eleanor error category, defaults to E::SYSTEM
+	 * @param array $input Additional diagnostic data. If $input['code'] is missing or null, it defaults to $E->getCode().
+	 * @return static */
 	static function FromThrowable(\Throwable$E,int$code=self::SYSTEM,array$input=[]):static
 	{
 		$input['code']??=$E->getCode();
@@ -130,5 +134,5 @@ LOG;
 	}
 }
 
-# Not required here because class name matches filename
+# Not required here because the symbol name matches the filename and no alias is needed.
 return E::class;

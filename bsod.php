@@ -3,14 +3,14 @@ namespace Eleanor;
 
 $l10n=new Classes\L10n('bsod');
 
-return[
+return [
 	/** CLI version
-	 * @param string $error Error title
-	 * @param int|string $code The error code by which the error is easily identified programmatically
-	 * @param ?string $file The path to the file where the error occurred
-	 * @param ?int $line Line number where the error occurred
-	 * @param ?string $hint Hint to fix the error
-	 * @param mixed $input Data that led to the failure */
+	 * @param string $error Error message
+	 * @param int|string $code Code used to identify the error programmatically
+	 * @param ?string $file Source file path
+	 * @param ?int $line Source line number
+	 * @param ?string $hint Suggested fix or additional diagnostic hint
+	 * @param mixed $input Data associated with the crash */
 	'cli'=>function($error,$code,$file,$line,$hint,$input)use($l10n){
 		$CLI=new Classes\CLI()
 			->RED($l10n['error_occurred'])->reset(' · ')->purple($code)->reset(\PHP_EOL,\PHP_EOL)
@@ -27,12 +27,12 @@ return[
 	},
 
 	/** Text version
-	 * @param string $error Error title
-	 * @param int|string $code The error code by which the error is easily identified programmatically
-	 * @param ?string $file The path to the file where the error occurred
-	 * @param ?int $line Line number where the error occurred
-	 * @param ?string $hint Hint to fix the error
-	 * @param mixed $input Data that led to the failure */
+	 * @param string $error Error message
+	 * @param int|string $code Code used to identify the error programmatically
+	 * @param ?string $file Source file path
+	 * @param ?int $line Source line number
+	 * @param ?string $hint Suggested fix or additional diagnostic hint
+	 * @param mixed $input Data associated with the crash */
 	'text'=>function($error,$code,$file,$line,$hint,$input)use($l10n){
 		if($line)
 			$line="[$line]";
@@ -57,12 +57,12 @@ TEXT;
 	},
 
 	/** JSON version
-	 * @param string $error Error title
-	 * @param int|string $code The error code by which the error is easily identified programmatically
-	 * @param ?string $file The path to the file where the error occurred
-	 * @param ?int $line Line number where the error occurred
-	 * @param ?string $hint Hint to fix the error
-	 * @param mixed $input Data that led to the failure */
+	 * @param string $error Error message
+	 * @param int|string $code Code used to identify the error programmatically
+	 * @param ?string $file Source file path
+	 * @param ?int $line Source line number
+	 * @param ?string $hint Suggested fix or additional diagnostic hint
+	 * @param mixed $input Data associated with the crash */
 	'json'=>function($error,$code,$file,$line,$hint,$input){
 		$data=['ok'=>false]+\compact('error','code','file','line','hint','input');
 
@@ -70,12 +70,12 @@ TEXT;
 	},
 
 	/** HTML version
-	 * @param string $error Error title
-	 * @param int|string $code The error code by which the error is easily identified programmatically
-	 * @param ?string $file The path to the file where the error occurred
-	 * @param ?int $line Line number where the error occurred
-	 * @param ?string $hint Hint to fix the error
-	 * @param mixed $input Data that led to the failure */
+	 * @param string $error Error message
+	 * @param int|string $code Code used to identify the error programmatically
+	 * @param ?string $file Source file path
+	 * @param ?int $line Source line number
+	 * @param ?string $hint Suggested fix or additional diagnostic hint
+	 * @param mixed $input Data associated with the crash */
 	'html'=>function($error,$code,$file,$line,$hint,$input)use($l10n){
 		$ent=\ENT_QUOTES | \ENT_HTML5 | \ENT_SUBSTITUTE | \ENT_DISALLOWED;
 

@@ -22,9 +22,22 @@ Subdirectories contain [cache engines](cache/README.md) and [language-specific l
 
 ## Template sources
 
-Sources can be registered through the `Template` constructor or appended with `$T[]`. A source may be a directory, an array, an object, or a PHP file returning an array or object. Directories are scanned and collection files executed at registration time, so exceptions thrown during loading can be handled by the registering code. Individual template files in directories are executed only when requested.
+The `Template` constructor accepts a path or a list of sources. A source may be a directory, an array of templates, an object with public template methods, or a PHP file returning an array or object.
 
-The most recently registered source has the highest lookup priority. Template names are case-sensitive for all source types; object templates are exposed through public methods.
+To register a single template collection (array or object), wrap it in a list when calling the constructor. Additional sources can be registered directly via `$T[]`.
+
+```php
+use Eleanor\Classes\Template;
+
+$templates=['Hello'=>fn(string$name)=>"Hello, $name!"];
+$T=new Template([$templates]);
+
+echo $T('Hello',name:'Ada'); # Hello, Ada!
+```
+
+Directories are scanned and collection files executed at registration time, so exceptions thrown during loading can be handled by the registering code. Individual template files in directories are executed only when requested.
+
+The most recently registered source has the highest lookup priority. If a template is missing or returns `null`, the search continues with the next source. Template names are case-sensitive for all source types.
 
 ## TOTP verification
 

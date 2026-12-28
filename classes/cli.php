@@ -1,35 +1,21 @@
 <?php # Eleanor PHP Library © 2026 · https://eleanor-cms.com/library
 namespace Eleanor\Classes;
 
-/** Class provides convenient text formatting for terminal output using ANSI escape sequences. It supports foreground
- * and background colors, as well as additional text styles for improving readability and highlighting important
- * information in command-line applications. Multibyte text (UTF-8, Cyrillic, etc.) is not supported — outputs may
- * misalign when using Write() with carriage return for in-place updates.
- *
- * Supported foreground colors:
- * black, red, green, yellow, blue, purple, cyan, white
- *
- * Background colors are specified by prefixing the color name with an underscore:
- * _red, _blue, _green, etc.
- *
- * Bright variants of colors can be enabled by writing the color name in uppercase:
- * RED, _BLUE, WHITE, etc.
- *
- * Supported text styles:
- * bold, underline, strikethrough
- *
- * The class implements a fluent interface, allowing multiple formatting methods to be chained together in a compact and expressive way:
- * new CLI()->bold->green('Hello world!')->Write();
- *
+/** Format terminal output using ANSI escape sequences.
+ * Supported foreground colors: black, red, green, yellow, blue, purple, cyan, white
+ * Prefix a color name with an underscore to set the background color: _red, _blue, _green, etc.
+ * Use uppercase for bright foreground and background colors: RED, _BLUE, WHITE, etc.
+ * Supported text styles: bold, underline, strikethrough
  * Use 'reset' to clear all previously applied styles and colors.
- * Multiple styles and colors may be combined to create expressive and visually distinct console output.*/
-
+ * The fluent interface allows multiple colors and styles to be chained together: new CLI()->bold->green('Hello world!')->reset->Write();
+ * After Write(cr:true), the next Write() on the same instance uses byte counts to calculate padding. With multibyte
+ * text (e.g. Cyrillic in UTF-8), this may leave part of the previous output visible or add unnecessary spaces. */
 class CLI extends \Eleanor\Abstracts\Append
 {
 	/** @var int Current string length */
 	protected(set) int $length=0;
 
-	/** @var bool Flag of opened style tag */
+	/** @var bool Whether an ANSI style sequence is still open */
 	protected bool $opened=false;
 
 	/** @var int Length of previous string. Used to paint over characters remaining from the previous output. */
@@ -177,5 +163,5 @@ class CLI extends \Eleanor\Abstracts\Append
 	}
 }
 
-# Not required here because class name matches filename
+# Not required here because the symbol name matches the filename and no alias is needed.
 return CLI::class;

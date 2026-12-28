@@ -18,5 +18,5 @@ trait FL4E
 	}
 }
 
-# Not required here because trait name matches filename.
+# Not required here because the symbol name matches the filename and no alias is needed.
 return FL4E::class;

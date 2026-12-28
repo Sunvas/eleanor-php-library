@@ -8,5 +8,5 @@ interface Loggable
 	function Log():void;
 }
 
-# Not required here because interface name matches filename.
+# Not required here because the symbol name matches the filename and no alias is needed.
 return Loggable::class;

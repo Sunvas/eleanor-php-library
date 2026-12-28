@@ -62,7 +62,8 @@ function AwareInclude(string$file,array$vars=[]):mixed
 }
 
 /** Eleanor's Blue Screen of Death.
- * Displays fatal error information and terminates script execution.
+ * Displays fatal error information and terminates script execution with exit code 1.
+ * In CLI mode, the report is written to STDERR. For HTTP requests, the status is set to 503 unless headers have already been sent.
  * @param string $error Error message
  * @param int|string $code Error code
  * @param ?string $file Source file path
@@ -179,6 +180,7 @@ final readonly class CallSite
 			if(!isset($v['file'],$v['line']))
 				continue;
 
+			# Each frame stores the call site's coordinates, while the caller's identity is in the next frame.
 			if($skip && self::IsSkipped($db[$i+1] ?? []))
 				continue;
 
@@ -213,10 +215,9 @@ final readonly class CallSite
  * Provides common debugging and error-handling hooks that simplify bug detection and diagnostics. */
 abstract class Basic
 {
-	/** Handle calls to undefined static methods.
-	 * Intended as the fallback helper for descendant implementations of __callStatic(). Allows subclasses to delegate
-	 * unsupported calls while preserving detailed diagnostic information.
-	 * @param string $n Undefined method name
+	/** Handle calls to undefined or inaccessible static methods.
+	 * Subclasses can delegate unsupported calls to parent::__callStatic($n,$a) to preserve detailed diagnostic information.
+	 * @param string $n Requested method name
 	 * @param array $a Method arguments
 	 * @throws \BadMethodCallException */
 	#[CallSite]
@@ -228,18 +229,24 @@ abstract class Basic
 		) extends \BadMethodCallException{ use FL4E; };
 	}
 
-	/** Handle calls to undefined methods.
-	 * If a property with the same name exists and contains an invokable object, the object is executed instead.
-	 * Intended as the fallback helper for descendant implementations of __call().
-	 * @param string $n Undefined method name
+	/** Handle calls to undefined or inaccessible methods.
+	 * If a readable, non-private instance property of the same name contains an invokable object, the call is forwarded to it.
+	 * Subclasses can delegate unsupported calls to parent::__call($n,$a).
+	 * @param string $n Requested method name
 	 * @param array $a Method arguments
-	 * @return mixed
-	 * @throws \Throwable */
+	 * @return mixed Value returned by the invoked object
+	 * @throws \BadMethodCallException If no invokable object is found
+	 * @throws \Throwable If reading the property or invoking the object fails */
 	#[CallSite]
 	function __call(string$n,array$a):mixed
 	{
-		if(\property_exists($this,$n) and \is_object($O=$this->$n) and \is_callable($O))
-			return $O(...$a);
+		if(\property_exists($this,$n))
+		{
+			$RP=new \ReflectionProperty($this,$n);
+
+			if(!$RP->isPrivate() and !$RP->isStatic() and $RP->isReadable(self::class,$this) and \is_object($O=$this->$n) and \is_callable($O))
+				return $O(...$a);
+		}
 
 		throw new class(
 			'Called undefined method '.$this::class.' -› '.$n,
@@ -247,9 +254,8 @@ abstract class Basic
 		) extends \BadMethodCallException{ use FL4E; };
 	}
 
-	/** Handle access to undefined properties.
-	 * Intended as the fallback helper for descendant implementations of __get() to provide detailed diagnostic information
-	 * for unknown property access.
+	/** Handle read access to undefined or inaccessible properties.
+	 * Subclasses can delegate unsupported property reads to parent::__get($n) to preserve detailed diagnostic information.
 	 * @param string $n Requested property name
 	 * @return mixed
 	 * @throws E */
@@ -304,6 +310,18 @@ class Assign extends Basic implements \ArrayAccess
 	function &__get(string$n):mixed
 	{
 		$this->Create();
+
+		# Taking a reference to the result of a by-value __get() can trigger E_NOTICE even on a simple read.
+		if(\method_exists($this->link,__FUNCTION__) and !new \ReflectionMethod($this->link,__FUNCTION__)->returnsReference())
+		{
+			$RP=\property_exists($this->link,$n) ? new \ReflectionProperty($this->link,$n) : null;
+
+			if(!$RP?->isPublic() or !$RP->isInitialized($this->link))
+			{
+				$link=$this->link->$n;
+				return $link;
+			}
+		}
 
 		# Prefer reference access for transparent proxying. Fall back to value access when reference acquisition fails.
 		# This may cause a failing getter to be evaluated twice.
@@ -370,6 +388,19 @@ class Assign extends Basic implements \ArrayAccess
 	function &offsetGet(mixed$offset):mixed
 	{
 		$this->Create();
+
+		# Taking a reference to the result of a user-defined by-value offsetGet() can trigger E_NOTICE even on a simple read.
+		if($this->link instanceof \ArrayAccess)
+		{
+			$RM=new \ReflectionMethod($this->link,__FUNCTION__);
+
+			if($RM->isUserDefined() and !$RM->returnsReference())
+			{
+				$v=$this->link[$offset];
+				return $v;
+			}
+		}
+
 		return $this->link[$offset];
 	}
 }

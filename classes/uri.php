@@ -128,5 +128,5 @@ class Uri extends \Eleanor\Basic
 # Get raw URI without site directory prefix
 Uri::$raw=\substr($_SERVER['REQUEST_URI'] ?? '',\strlen(\Eleanor\SITEDIR));
 
-# Not required here because class name matches filename
+# Not required here because the symbol name matches the filename and no alias is needed.
 return Uri::class;

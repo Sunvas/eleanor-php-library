@@ -91,22 +91,37 @@ class Files extends \Eleanor\Basic
 		if(\is_file($source))
 			return $mk_dest_dir() && \copy($source,$destination);
 
-		if(!\is_dir($source) or !\is_readable($source) or !$mk_dest_dir())
+		if($destination==='' or !\is_dir($source) or !\is_readable($source))
 			return false;
+
+		# Resolve the nearest existing directory before creating the missing part of the path.
+		$tail='';
+
+		while(($dir=\realpath($destination))===false)
+		{
+			$parent=\dirname($destination);
+			$name=\basename($destination);
+
+			if($parent===$destination or $name==='..')
+				return false;
+
+			$tail=\DIRECTORY_SEPARATOR.$name.$tail;
+			$destination=$parent;
+		}
 
 		$source=\realpath($source);
-		$dest_dir=\realpath($dest_dir);
 
-		if($source===false or $dest_dir===false)
+		if($source===false or !\is_dir($dir))
 			return false;
 
-		$destination=\realpath($destination) ?: $dest_dir.\DIRECTORY_SEPARATOR.\basename($destination);
+		# Use the resolved path so mkdir() cannot interpret ".." after a symbolic link differently.
+		$destination=$tail==='' ? $dir : \rtrim($dir,\DIRECTORY_SEPARATOR).$tail;
 
-		# Prevention copying directory into itself
-		if($source==$destination or \str_starts_with($destination,\rtrim($source,\DIRECTORY_SEPARATOR).\DIRECTORY_SEPARATOR))
+		# Prevent copying a directory into itself
+		if($source===$destination or \str_starts_with($destination,\rtrim($source,\DIRECTORY_SEPARATOR).\DIRECTORY_SEPARATOR))
 			return false;
 
-		if(!\is_dir($destination) and !\mkdir($destination,0755,true))
+		if($tail!=='' and !\mkdir($destination,0755,true))
 			return false;
 
 		$entries=\scandir($source);
@@ -147,14 +162,15 @@ class Files extends \Eleanor\Basic
 		return !\file_exists($path) || \unlink($path);
 	}
 
-	/** Ideological copy of \substr_replace, but for files.
-	 * @param resource $stream File resource pointer, returned by \fopen. File should be open in rb+ mode!
-	 * Mode a (appending to file) is NOT supported by PHP.
-	 * @param string $replace
-	 * @param int $offset
-	 * @param int $length
-	 * @param int $buf Size of reading-writing buffer
-	 * @return int|null Difference in bytes or NULL if $stream is not a resource or $length===0 and $replace==='' */
+	/** Replace a range of bytes in a stream, much like \substr_replace() does for strings.
+	 * The operation is not atomic. A failure may leave the stream partially modified.
+	 * @param resource $stream Seekable binary stream opened for reading and writing (e.g. r+b). Append modes are not supported.
+	 * @param string $replace Replacement data. Pass an empty string to delete the specified range.
+	 * @param int $offset Non-negative byte offset from the beginning of the stream, capped at the stream size.
+	 * @param int $length Non-negative number of bytes to replace, 0 for insertion. If fewer bytes remain, only those bytes are replaced.
+	 * @param int $buf Maximum chunk size in bytes when moving the tail of the stream. Must be positive.
+	 * @return ?int Signed size change in bytes, including 0 if the size is unchanged. Returns null on invalid input, an empty insertion or a detected I/O failure.
+	 * @throws \StreamException On a terminating stream error if $stream uses \StreamErrorMode::Exception */
 	static function FReplace($stream,string$replace,int$offset,int$length=0,int$buf=4096):?int
 	{
 		$len=\strlen($replace);
@@ -224,5 +240,5 @@ class Files extends \Eleanor\Basic
 	}
 }
 
-# Not required here because class name matches filename
+# Not required here because the symbol name matches the filename and no alias is needed.
 return Files::class;

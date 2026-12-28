@@ -89,11 +89,12 @@ class MySQL extends \Eleanor\Basic
 		$this->Query("SET TIME_ZONE='$s'",null);
 	}
 
-	/** Perform SQL query
+	/** Execute an SQL query.
 	 * @param string $q SQL query
-	 * @param ?int $mode Result mode. Pass null for resultless queries to use mysqli::real_query()
-	 * @throws EM
-	 * @return true|\mysqli_result True for resultless queries, MySQLi_result for result queries */
+	 * @param ?int $mode Result mode for mysqli::query(). Pass null to use mysqli::real_query(). In this case, retrieve any result set separately using store_result() or use_result().
+	 * @return true|\mysqli_result True if $mode is null, MYSQLI_ASYNC is set or the query produces no result set. Otherwise, the result set.
+	 * @throws EM If MySQLi reports a query error
+	 * @throws \ValueError If mysqli::query() receives an empty query or an invalid result mode */
 	function Query(string$q,?int$mode=\MYSQLI_STORE_RESULT):true|\mysqli_result
 	{
 		try{
@@ -223,7 +224,7 @@ class MySQL extends \Eleanor\Basic
 	 * @param string|array $w Conditions (WHERE section without WHERE keyword).
 	 * @param list<?scalar> $params Values for positional placeholders in $w (string only)
 	 * @param bool $ignore IGNORE flag
-	 * @return int Amount of affected rows
+	 * @return int Number of affected rows
 	 * @throws EM */
 	function Update(string$t,array$d,string|array$w,array$params=[],bool$ignore=true):int
 	{
@@ -426,12 +427,16 @@ class MySQL extends \Eleanor\Basic
 		}
 	}
 
-	/** When parameters are passed directly to mysqli::execute_query, "Each value is treated as a string."
-	 * This method binds parameters according to their types.
-	 * @param \MySQLi_stmt $stmt
+	/** Bind parameters according to their types and execute the prepared statement.
+	 * Since $stmt->execute($params) treats all values as strings, it is used directly only when all parameters are strings.
+	 * Otherwise, parameters are explicitly bound using bind_param(). Booleans are converted to integers (0 or 1).
+	 * @param \MySQLi_stmt $stmt Prepared statement
 	 * @param list<?scalar> $params Values for positional placeholders, in order
-	 * @return bool
-	 * @throws \mysqli_sql_exception|EM */
+	 * @return bool True on success, false on failure
+	 * @throws EM If a parameter is neither scalar nor null
+	 * @throws \mysqli_sql_exception If MySQLi reports a statement error in strict mode
+	 * @throws \ValueError If execute() receives an invalid parameter list
+	 * @throws \ArgumentCountError If the number of parameters passed to bind_param() differs from the number of placeholders */
 	static function BindParams(\MySQLi_stmt$stmt,array$params):bool
 	{
 		$types='';
@@ -451,7 +456,7 @@ class MySQL extends \Eleanor\Basic
 			else
 				throw new EM(\is_object($p) ? 'Object of '.\get_class($p) : \gettype($p),EM::VALUE,...CallSite::Locate(),query:$name);
 
-		# Case when all parameters are strings
+		# Skip explicit binding when all parameters are strings
 		if(!\trim($types,'s'))
 			return $stmt->execute($params);
 
@@ -459,5 +464,5 @@ class MySQL extends \Eleanor\Basic
 	}
 }
 
-# Not required here because class name matches filename
+# Not required here because the symbol name matches the filename and no alias is needed.
 return MySQL::class;

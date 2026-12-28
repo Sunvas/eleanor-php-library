@@ -13,16 +13,17 @@ class L10n extends \Eleanor\Basic implements \ArrayAccess, \Eleanor\Interfaces\L
 	/** @var array L10n values from file */
 	protected array $data;
 
-	/** Filename of l10n file must be [name]-[code].php or [code].php (in case when name is empty). Contents:
+	/** The l10n file must be named [name]-[code].php or [code].php when $name is empty.
+	 * The language code is taken from static::$code. The file must return an array of translations, example:
 	 * <?php
 	 * return [
-	 *  'param1'=>'string value',
-	 *  'param2'=>fn($v)=>"complex $v value",
-	 *   ...
+	 *   'param1'=>'string value',
+	 *   'param2'=>fn($v)=>"complex $v value",
+	 *   // ...
 	 * ];
-	 * @param string $name Name of l10n file
+	 * @param string $name Filename prefix ('profile' for 'profile-en.php', '' for 'en.php')
 	 * @param string $source Source folder for l10n files, must end with /
-	 * @throws E */
+	 * @throws E If the file is missing or does not return an array */
 	function __construct(string$name,string$source=__DIR__.'/../l10n/')
 	{
 		$file=$source.($name ? $name.'-' : '').static::$code.'.php';
@@ -86,5 +87,5 @@ class L10n extends \Eleanor\Basic implements \ArrayAccess, \Eleanor\Interfaces\L
 	}
 }
 
-# Not required here because class name matches filename
+# Not required here because the symbol name matches the filename and no alias is needed.
 return L10n::class;

@@ -28,5 +28,5 @@ enum DateFormat:string {
 	case HumanDateTime='hdt';
 }
 
-# Not required here because enum name matches filename
+# Not required here because the symbol name matches the filename and no alias is needed.
 return DateFormat::class;

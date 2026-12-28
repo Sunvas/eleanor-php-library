@@ -43,13 +43,15 @@ class Cache extends \Eleanor\Basic
 		$this->Engine=new Cache\Serialized($this->backup);
 	}
 
-	/** Store value by cache key. Passing null as value removes the cache entry.
-	 * Backup values are JSON-encoded; object types are not preserved.
+	/** Store a value by cache key. Passing null as $value removes the cache entry.
+	 * Get() can restore the backup for other requests while the caller recomputes the value. Backup values are JSON-encoded. Object types are not preserved.
 	 * @param string $key Cache key
 	 * @param mixed $value Value to store
-	 * @param int $ttl Time To Live in seconds. When set to 0, the cache never expires
-	 * @param bool $backup Whether to store a backup value to reduce the dog-pile effect
-	 * @throws E */
+	 * @param int $ttl Time To Live in seconds. When set to 0, the cache entry never expires.
+	 * @param bool $backup Whether to store a backup value to reduce the dog-pile effect.
+	 *     If true, deleting the cache entry also deletes its backup.
+	 *     If false, any existing backup remains intact.
+	 * @throws E If the cache key is invalid */
 	function Put(string$key,mixed$value=null,int$ttl=86400,bool$backup=false):void
 	{
 		if($value===null)
@@ -88,14 +90,14 @@ class Cache extends \Eleanor\Basic
 		}
 	}
 
-	/** Retrieve value by cache key.
+	/** Retrieve a value by cache key. On a cache miss, Get() can restore the JSON backup.
 	 * @param string $key Cache key
-	 * @param int $ttl Backup restore TTL:
-	 *     - -1 disables backup usage;
-	 *     - 0 restores the backup as non-expiring and returns it;
-	 *     - >0 restores backup for this many seconds and returns null, allowing the current caller to regenerate fresh cache.
+	 * @param int $ttl Time To Live in seconds for the restored cache entry.
+	 *  - <0 skips backup restoration and returns null.
+	 *  - 0 restores the value without expiration and returns it.
+	 *  - >0 restores the value for $ttl seconds but returns null to the current caller so it can recompute the value while other requests use the restored one (reducing the dog-pile effect).
 	 * @return mixed Cached value, restored backup value, or null
-	 * @throws E */
+	 * @throws E If the cache key is invalid */
 	function Get(string$key,int$ttl=-1):mixed
 	{
 		static::Sanitize($key);
@@ -128,7 +130,7 @@ class Cache extends \Eleanor\Basic
 	/** Remove value by cache key.
 	 * @param string $key Cache key
 	 * @param bool $backup Whether to remove the backup value too
-	 * @throws E */
+	 * @throws E If the cache key is invalid */
 	function Delete(string$key,bool$backup=false):void
 	{
 		static::Sanitize($key);
@@ -156,5 +158,5 @@ class Cache extends \Eleanor\Basic
 	}
 }
 
-# Not required here because class name matches filename
+# Not required here because the symbol name matches the filename and no alias is needed.
 return Cache::class;
